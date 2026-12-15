@@ -388,9 +388,18 @@ public class VotvPanel implements BottomPanel {
             f.setBackground(t.button());
             f.setClickable(true);
             View iv = art(stepRes[i], "x" + stepRes[i].substring(6), 28);
-            int pad = t.px(6);
-            f.setPadding(pad, pad, pad, pad);
-            f.addView(iv);
+            // Sit the plate inside the key face: clear of the bevel, the lamp strip and the lip.
+            iv.setClipToOutline(true);
+            iv.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(View v, android.graphics.Outline o) {
+                    o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), t.px(5));
+                }
+            });
+            f.setPadding(t.px(16), t.px(16), t.px(16), t.px(17));
+            boolean img = iv instanceof ImageView;
+            if (img) ((ImageView) iv).setAdjustViewBounds(true);
+            f.addView(iv, new FrameLayout.LayoutParams(img ? FrameLayout.LayoutParams.WRAP_CONTENT
+                    : FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER));
             frames[i] = f;
             add(plates, f, 1);
         }
@@ -399,7 +408,7 @@ public class VotvPanel implements BottomPanel {
             frames[i].setOnClickListener(v -> { for (int j = 0; j < frames.length; j++) frames[j].setSelected(j == idx); });
         }
         frames[0].setSelected(true);
-        add(c, plates, 0).getLayoutParams().height = t.px(90);
+        add(c, plates, 0).getLayoutParams().height = t.px(100);
 
         LinearLayout pm = row(t.px(12));
         add(pm, ctl.action("-", 48, () -> { dial.nudge(-1); ctl.knobStep(-1); }), 1);
