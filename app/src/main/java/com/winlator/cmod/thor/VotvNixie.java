@@ -49,20 +49,23 @@ final class VotvNixie {
         }
 
         @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
-            float tip = h * 0.09f;            // sealed exhaust tip
+            float tip = h * 0.07f;            // sealed exhaust tip
             top = tip;
             bottom = h - t.px(12);            // stands on the clock's wooden plinth
             float r = w * 0.5f;
             glass.rewind();
             // cylinder with a full dome, rounded shoulders at the base
-            glass.moveTo(0, top + r);
-            glass.arcTo(new RectF(0, top, w, top + 2 * r), 180, 180);
+            // a tall, full dome: shoulders rise steeply and round over at the top
+            float dome = w * 0.62f;
+            glass.moveTo(0, top + dome);
+            glass.cubicTo(0, top + dome * 0.25f, w * 0.18f, top, w / 2, top);
+            glass.cubicTo(w * 0.82f, top, w, top + dome * 0.25f, w, top + dome);
             glass.lineTo(w, bottom - t.px(4));
             glass.quadTo(w, bottom, w - t.px(4), bottom);
             glass.lineTo(t.px(4), bottom);
             glass.quadTo(0, bottom, 0, bottom - t.px(4));
             glass.close();
-            cageTop = top + r * 0.95f;
+            cageTop = top + w * 0.56f;
             cageBottom = bottom - h * 0.06f;
             // diamond wire mesh (the anode) across the cage
             mesh.rewind();
@@ -82,13 +85,14 @@ final class VotvNixie {
             int core = bright ? CORE : Color.parseColor("#e8b48a");
             float left = w * 0.14f, right = w * 0.86f;
 
-            // sealed tip on top of the dome
+            // sealed tip on top of the dome: a short rounded nub with a swollen base
             p.setStyle(Paint.Style.FILL);
-            p.setShader(new LinearGradient(0, 0, w, 0, Color.argb(120, 160, 150, 140), Color.argb(220, 230, 225, 215), Shader.TileMode.MIRROR));
+            p.setShader(new LinearGradient(w * 0.4f, 0, w * 0.6f, 0, Color.argb(170, 175, 165, 155), Color.argb(235, 240, 235, 225), Shader.TileMode.MIRROR));
             Path tipPath = new Path();
-            tipPath.moveTo(w / 2 - w * 0.12f, top + t.px(2));
-            tipPath.quadTo(w / 2 - w * 0.05f, top * 0.55f, w / 2, 0);
-            tipPath.quadTo(w / 2 + w * 0.05f, top * 0.55f, w / 2 + w * 0.12f, top + t.px(2));
+            tipPath.moveTo(w / 2 - w * 0.17f, top + t.px(3));
+            tipPath.cubicTo(w / 2 - w * 0.10f, top - t.px(1), w / 2 - w * 0.07f, top * 0.5f, w / 2 - w * 0.06f, top * 0.3f);
+            tipPath.quadTo(w / 2, -top * 0.1f, w / 2 + w * 0.06f, top * 0.3f);
+            tipPath.cubicTo(w / 2 + w * 0.07f, top * 0.5f, w / 2 + w * 0.10f, top - t.px(1), w / 2 + w * 0.17f, top + t.px(3));
             tipPath.close();
             c.drawPath(tipPath, p);
             p.setShader(null);
@@ -110,6 +114,23 @@ final class VotvNixie {
             c.drawLine(left, cageTop - t.px(2), left, cageBottom, p);
             c.drawLine(right, cageTop - t.px(2), right, cageBottom, p);
             c.drawLine(left, cageBottom, right, cageBottom, p);
+
+            // dome hardware: top mica disc seen edge-on, support wires up to it, getter flash
+            float discY = top + w * 0.26f;
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(Color.argb(130, 205, 195, 180));
+            c.drawOval(w * 0.16f, discY - t.px(3), w * 0.84f, discY + t.px(3), p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(Math.max(1, t.px(1.1f)));
+            p.setColor(Color.argb(150, 150, 140, 130));
+            c.drawLine(left, cageTop - t.px(5), w * 0.24f, discY, p);
+            c.drawLine(right, cageTop - t.px(5), w * 0.76f, discY, p);
+            c.drawLine(w / 2, cageTop - t.px(5), w / 2, discY, p);
+            p.setStyle(Paint.Style.FILL);
+            p.setShader(new RadialGradient(w / 2, top + t.px(2), w * 0.45f,
+                    Color.argb(70, 200, 200, 210), Color.argb(0, 200, 200, 210), Shader.TileMode.CLAMP));
+            c.drawRect(0, 0, w, discY, p);
+            p.setShader(null);
 
             // unlit cathodes stacked behind the lit one
             p.setStrokeWidth(Math.max(1, t.px(1.1f)));
@@ -151,6 +172,13 @@ final class VotvNixie {
                     new float[]{0f, 0.06f, 0.13f, 0.24f, 0.78f, 0.9f, 1f}, Shader.TileMode.CLAMP));
             c.drawRect(0, 0, w, h, p);
             p.setShader(null);
+            // curved highlight across the dome
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setStrokeWidth(t.px(2.5f));
+            p.setColor(Color.argb(150, 255, 252, 245));
+            c.drawArc(w * 0.14f, top + t.px(3), w * 0.86f, top + w * 0.9f, 200, 50, false, p);
+            p.setStrokeCap(Paint.Cap.BUTT);
             c.restore();
 
             // glass edge
@@ -162,7 +190,7 @@ final class VotvNixie {
         }
     }
 
-    /** A small INS-1 style neon bulb standing between the hours and minutes. */
+    /** Two neon dots for the colon. */
     static final class Colon extends View {
         private final VotvTheme t;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -182,23 +210,19 @@ final class VotvNixie {
 
         @Override protected void onDraw(Canvas c) {
             float w = getWidth(), h = getHeight();
-            float bw = Math.min(w * 0.7f, t.px(9)), bh = bw * 2.2f;
-            float bottom = h - t.px(12);
-            RectF bulb = new RectF(w / 2 - bw / 2, bottom - bh, w / 2 + bw / 2, bottom);
-            // glow first, then the glass over it
-            p.setStyle(Paint.Style.FILL);
-            p.setColor(bright ? GLOW : Color.parseColor("#b04c18"));
-            p.setMaskFilter(new BlurMaskFilter(t.px(6), BlurMaskFilter.Blur.NORMAL));
-            c.drawCircle(w / 2, bulb.centerY() + bh * 0.08f, bw * 0.45f, p);
-            p.setMaskFilter(null);
-            p.setColor(bright ? CORE : Color.parseColor("#e0a070"));
-            c.drawCircle(w / 2, bulb.centerY() + bh * 0.08f, bw * 0.2f, p);
-            p.setColor(Color.argb(60, 230, 220, 210));
-            c.drawRoundRect(bulb, bw / 2, bw / 2, p);
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(Math.max(1, t.px(1)));
-            p.setColor(Color.argb(170, 215, 205, 195));
-            c.drawRoundRect(bulb, bw / 2, bw / 2, p);
+            float r = Math.min(w * 0.28f, t.px(5));
+            for (float fy : new float[]{0.36f, 0.62f}) {
+                float y = h * fy * 0.9f;
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(Color.argb(60, 160, 140, 120));
+                c.drawCircle(w / 2, y, r * 1.7f, p);   // tiny glass bulb
+                p.setColor(bright ? GLOW : Color.parseColor("#b04c18"));
+                p.setMaskFilter(new BlurMaskFilter(t.px(6), BlurMaskFilter.Blur.NORMAL));
+                c.drawCircle(w / 2, y, r * 1.3f, p);
+                p.setMaskFilter(null);
+                p.setColor(bright ? CORE : Color.parseColor("#e0a070"));
+                c.drawCircle(w / 2, y, r * 0.7f, p);
+            }
         }
     }
 }
