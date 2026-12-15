@@ -176,6 +176,7 @@ public class VotvLauncherActivity extends AppCompatActivity {
         p.addView(t.text(game.gameDir().getAbsolutePath(), 20, VotvTheme.DIM, false));
         gap(p, 18);
         p.addView(t.text(summary(), 24, VotvTheme.TEXT, false));
+        crashBanner(p);
         p.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
         TextView play = button("PLAY", 72, v -> play());
         play.setTextColor(VotvTheme.AMBER);
@@ -183,6 +184,7 @@ public class VotvLauncherActivity extends AppCompatActivity {
         gap(p, 18);
         LinearLayout row = row();
         add(row, button("SETTINGS", 26, v -> showSettings()));
+        add(row, button("SAVE CRASH REPORT", 26, v -> saveReport()));
         add(row, button("CHANGE GAME FILES", 26, v -> {
             game.prefs.edit().remove(VotvGame.PREF_GAME_DIR).apply();
             new VotvArt(this).forget();
@@ -277,7 +279,34 @@ public class VotvLauncherActivity extends AppCompatActivity {
     }
 
     // ---------------------------------------------------------------- actions
+    private void crashBanner(LinearLayout p) {
+        com.winlator.cmod.container.Container c = game.container();
+        long last = game.prefs.getLong(VotvGame.PREF_LAST_LAUNCH, 0);
+        if (c == null || last == 0 || VotvReport.newestCrash(c, last) == null) return;
+        gap(p, 18);
+        String fatal = VotvReport.fatalLine(c);
+        p.addView(t.text("THE GAME CRASHED LAST TIME."
+                + (fatal != null ? "\n" + fatal : "")
+                + "\nTap SAVE CRASH REPORT and send the zip from Download/VotV-Thor.", 22, VotvTheme.RED, false));
+    }
+
+    private void saveReport() {
+        com.winlator.cmod.container.Container c = game.container();
+        if (c == null) { Toast.makeText(this, "The game hasn't been set up yet.", Toast.LENGTH_LONG).show(); return; }
+        new Thread(() -> {
+            String msg;
+            try {
+                msg = "Saved " + VotvReport.save(game, c).getAbsolutePath();
+            } catch (Exception e) {
+                msg = "Couldn't save the report: " + e.getMessage();
+            }
+            final String m = msg;
+            runOnUiThread(() -> Toast.makeText(this, m, Toast.LENGTH_LONG).show());
+        }, "VotvReport").start();
+    }
+
     private void play() {
+        game.prefs.edit().putLong(VotvGame.PREF_LAST_LAUNCH, System.currentTimeMillis()).apply();
         try {
             startActivity(game.launchIntent(this));
         } catch (Exception e) {
