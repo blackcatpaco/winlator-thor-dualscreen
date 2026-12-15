@@ -72,7 +72,7 @@ public class VotvLauncherActivity extends AppCompatActivity {
         hlp.topMargin = t.px(20);
         brand.addView(stripe, hlp);
         LinearLayout subRow = new LinearLayout(this);
-        subRow.addView(t.tape("DUAL SCREEN  ·  AYN THOR"));
+        subRow.addView(t.tape("DUAL SCREEN"));
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         slp.topMargin = t.px(20);
         brand.addView(subRow, slp);
