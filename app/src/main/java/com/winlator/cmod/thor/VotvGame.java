@@ -43,13 +43,17 @@ public final class VotvGame {
 
     // ---- performance settings (stored in prefs, applied to the container before each launch)
     static final String S_RES = "votv_res", S_FPS = "votv_fps", S_API = "votv_api", S_CPU = "votv_cpu",
-            S_DRIVER = "votv_driver", S_HUD = "votv_hud", S_ASYNC = "votv_async";
+            S_DRIVER = "votv_driver", S_HUD = "votv_hud", S_ASYNC = "votv_async",
+            S_RENDER = "votv_render", S_AUTOFIX = "votv_autofix";
+    static final String PREF_FIX_STEP = "votv_fix_step", PREF_CRASH_SEEN = "votv_crash_seen";
     static final String[] RES = {"960x540", "1280x720", "1600x900", "1920x1080"};
     static final String[] FPS = {"Unlimited", "30", "45", "60"};
     static final String[] API = {"DirectX 11", "DirectX 12", "Vulkan"};
     static final String[] CPU = {"Stable", "Balanced", "Fast"};
     static final String[] HUD = {"Off", "FPS", "Full"};
     static final String[] ONOFF = {"Off", "On"};
+    /** Full = Unreal's normal PC renderer. Lite = the game's cooked ES3.1 (mobile) renderer, DX11 only. */
+    static final String[] RENDER = {"Full", "Lite"};
 
     final Context ctx;
     final SharedPreferences prefs;
@@ -321,11 +325,51 @@ public final class VotvGame {
     }
 
     String launchArgs() {
+        StringBuilder a = new StringBuilder();
         switch (get(S_API, 0)) {
-            case 1: return "-dx12";
-            case 2: return "-vulkan";
-            default: return "-dx11";
+            case 1: a.append("-dx12"); break;
+            case 2: a.append("-vulkan"); break;
+            default:
+                a.append("-dx11");
+                // The game ships PCD3D_ES31 shaders: Unreal's mobile renderer on DX11, far lighter on an Adreno.
+                if (get(S_RENDER, 0) == 1) a.append(" -featureleveles31");
         }
+        // Render at the same size as the X screen, so Unreal never tries a display mode change.
+        String[] wh = RES[get(S_RES, 1)].split("x");
+        a.append(" -ResX=").append(wh[0]).append(" -ResY=").append(wh[1]);
+        // No VR runtime here; don't let Unreal probe for one.
+        a.append(" -nohmd");
+        return a.toString();
+    }
+
+    // ---------------------------------------------------------------- crash auto-fix
+    /** One step of the fallback ladder: what to change after a crash, or null when out of ideas. */
+    String applyNextFix() {
+        int step = prefs.getInt(PREF_FIX_STEP, 0);
+        SharedPreferences.Editor e = prefs.edit();
+        String what = null;
+        while (what == null && step < 5) {
+            switch (step++) {
+                case 0:
+                    if (get(S_CPU, 1) != 0) { e.putInt(S_CPU, 0); what = "CPU translation set to Stable"; }
+                    break;
+                case 1:
+                    if (get(S_API, 0) != 2) { e.putInt(S_API, 2); what = "Graphics API set to Vulkan"; }
+                    break;
+                case 2:
+                    e.putInt(S_API, 0).putInt(S_RENDER, 1);
+                    what = "DirectX 11 with the Lite renderer";
+                    break;
+                case 3:
+                    if (!prefs.getString(S_DRIVER, "").isEmpty()) { e.putString(S_DRIVER, ""); what = "GPU driver set back to Default"; }
+                    break;
+                case 4:
+                    if (get(S_RES, 1) != 0) { e.putInt(S_RES, 0); what = "Resolution lowered to 960x540"; }
+                    break;
+            }
+        }
+        e.putInt(PREF_FIX_STEP, step).apply();
+        return what;
     }
 
     // ---------------------------------------------------------------- launch

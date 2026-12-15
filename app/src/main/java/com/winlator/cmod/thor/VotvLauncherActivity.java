@@ -175,8 +175,11 @@ public class VotvLauncherActivity extends AppCompatActivity {
         p.addView(t.text(game.versionLabel(), 44, VotvTheme.GREEN, true));
         p.addView(t.text(game.gameDir().getAbsolutePath(), 20, VotvTheme.DIM, false));
         gap(p, 18);
+        LinearLayout banner = new LinearLayout(this);
+        banner.setOrientation(LinearLayout.VERTICAL);
+        crashBanner(banner);
         p.addView(t.text(summary(), 24, VotvTheme.TEXT, false));
-        crashBanner(p);
+        p.addView(banner);
         p.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
         TextView play = button("PLAY", 72, v -> play());
         play.setTextColor(VotvTheme.AMBER);
@@ -195,7 +198,9 @@ public class VotvLauncherActivity extends AppCompatActivity {
 
     private String summary() {
         return VotvGame.RES[game.get(VotvGame.S_RES, 1)] + "  ·  "
-                + VotvGame.API[game.get(VotvGame.S_API, 0)] + "  ·  "
+                + VotvGame.API[game.get(VotvGame.S_API, 0)]
+                + (game.get(VotvGame.S_API, 0) == 0 && game.get(VotvGame.S_RENDER, 0) == 1 ? " Lite" : "") + "  ·  "
+                + "CPU " + VotvGame.CPU[game.get(VotvGame.S_CPU, 1)] + "  ·  "
                 + (game.get(VotvGame.S_FPS, 0) == 0 ? "no frame cap" : VotvGame.FPS[game.get(VotvGame.S_FPS, 0)] + " fps cap") + "  ·  "
                 + "driver: " + game.driverName(game.prefs.getString(VotvGame.S_DRIVER, ""));
     }
@@ -213,6 +218,8 @@ public class VotvLauncherActivity extends AppCompatActivity {
         cycle(list, "Frame cap", "A cap keeps the device cooler and frame pacing even.", VotvGame.S_FPS, VotvGame.FPS, 0);
         cycle(list, "Graphics API", "DirectX 11 is the safe choice. Vulkan can be faster, test it.", VotvGame.S_API, VotvGame.API, 0);
         cycle(list, "Shader stutter fix", "Compiles shaders in the background (DXVK async).", VotvGame.S_ASYNC, VotvGame.ONOFF, 1);
+        cycle(list, "Renderer", "Lite uses the game's mobile renderer: much faster, simpler lighting. DirectX 11 only.", VotvGame.S_RENDER, VotvGame.RENDER, 0);
+        cycle(list, "Auto-fix crashes", "After a crash, the next PLAY tries a safer setting.", VotvGame.S_AUTOFIX, VotvGame.ONOFF, 1);
         cycle(list, "CPU translation", "Fast gives more FPS, Stable fixes crashes.", VotvGame.S_CPU, VotvGame.CPU, 1);
         cycle(list, "Performance overlay", "Shows FPS on the top screen.", VotvGame.S_HUD, VotvGame.HUD, 0);
         driverRow(list);
@@ -282,12 +289,25 @@ public class VotvLauncherActivity extends AppCompatActivity {
     private void crashBanner(LinearLayout p) {
         com.winlator.cmod.container.Container c = game.container();
         long last = game.prefs.getLong(VotvGame.PREF_LAST_LAUNCH, 0);
-        if (c == null || last == 0 || VotvReport.newestCrash(c, last) == null) return;
+        if (c == null) return;
+        if (!VotvReport.crashedSince(c, last)) {
+            if (last != 0) game.prefs.edit().putInt(VotvGame.PREF_FIX_STEP, 0).apply();
+            return;
+        }
+        // Apply the next fallback step once per crash.
+        String fix = game.prefs.getString(VotvGame.PREF_CRASH_SEEN + "_fix", null);
+        if (game.prefs.getLong(VotvGame.PREF_CRASH_SEEN, 0) != last) {
+            fix = game.get(VotvGame.S_AUTOFIX, 1) == 1 ? game.applyNextFix() : null;
+            game.prefs.edit().putLong(VotvGame.PREF_CRASH_SEEN, last)
+                    .putString(VotvGame.PREF_CRASH_SEEN + "_fix", fix).apply();
+        }
         gap(p, 18);
         String fatal = VotvReport.fatalLine(c);
-        p.addView(t.text("THE GAME CRASHED LAST TIME."
-                + (fatal != null ? "\n" + fatal : "")
-                + "\nTap SAVE CRASH REPORT and send the zip from Download/VotV-Thor.", 22, VotvTheme.RED, false));
+        StringBuilder msg = new StringBuilder("THE GAME CRASHED LAST TIME.");
+        if (fatal != null) msg.append("\n").append(fatal);
+        if (fix != null) msg.append("\nAuto-fix changed: ").append(fix).append(". Tap PLAY to try again.");
+        msg.append("\nSAVE CRASH REPORT puts a zip in Download/VotV-Thor to send.");
+        p.addView(t.text(msg.toString(), 22, VotvTheme.RED, false));
     }
 
     private void saveReport() {
