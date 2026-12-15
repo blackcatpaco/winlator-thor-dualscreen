@@ -239,14 +239,13 @@ public class VotvLauncherActivity extends AppCompatActivity {
         p.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
         cycle(list, "Resolution", "Lower is faster. The Thor's top screen is 1920x1080.", VotvGame.S_RES, VotvGame.RES, 1);
-        cycle(list, "Frame cap", "A cap keeps the device cooler and frame pacing even.", VotvGame.S_FPS, VotvGame.FPS, 0);
+        cycle(list, "Frame cap", "A cap keeps the device cooler and frame pacing even. DirectX 11 only.", VotvGame.S_FPS, VotvGame.FPS, 0);
         cycle(list, "Graphics API", "DirectX 11 is the safe choice. Vulkan can be faster, test it.", VotvGame.S_API, VotvGame.API, 0);
-        cycle(list, "Shader stutter fix", "Compiles shaders in the background (DXVK async).", VotvGame.S_ASYNC, VotvGame.ONOFF, 1);
         cycle(list, "Renderer", "Lite uses the game's mobile renderer: much faster, simpler lighting. DirectX 11 only.", VotvGame.S_RENDER, VotvGame.RENDER, 0);
         cycle(list, "Auto-fix crashes", "After a crash, the next PLAY tries a safer setting.", VotvGame.S_AUTOFIX, VotvGame.ONOFF, 1);
         cycle(list, "Diagnostic log", "Records Wine and graphics errors for crash reports. Turn off once the game is stable.", VotvGame.S_DIAG, VotvGame.ONOFF, 1);
         cycle(list, "CPU translation", "Fast gives more FPS, Stable fixes crashes.", VotvGame.S_CPU, VotvGame.CPU, 1);
-        cycle(list, "Performance overlay", "Shows FPS on the top screen.", VotvGame.S_HUD, VotvGame.HUD, 0);
+        cycle(list, "Performance overlay", "Shows FPS on the top screen. DirectX 11 only.", VotvGame.S_HUD, VotvGame.HUD, 0);
         driverRow(list);
         LinearLayout panelRow = settingRow(list, "Bottom screen panel", "Knobs, map and controls on the Thor's second screen.");
         TextView pv = button(game.prefs.getBoolean(BottomScreenController.PREF_ENABLED, true) ? "On" : "Off", 26, null);
