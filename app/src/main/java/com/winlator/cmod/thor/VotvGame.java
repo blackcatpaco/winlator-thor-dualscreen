@@ -266,6 +266,8 @@ public final class VotvGame {
         else if (hud == 2) env += " DXVK_HUD=fps,frametimes,gpuload,memory";
         // Proton: lets the in-game TV play videos (Media Foundation) instead of staying black.
         env = removeEnv(env, "WINE_DO_NOT_CREATE_DXGI_DEVICE_MANAGER") + " WINE_DO_NOT_CREATE_DXGI_DEVICE_MANAGER=1";
+        // Panel link: Wine has its own dwmapi, so UE4SS's proxy dll must be preferred explicitly.
+        env = ThorLink.envWithOverride(env.trim(), ThorLink.isEnabled(ctx) && hasGame() && ThorLink.hasLoader(gameDir()));
         c.setEnvVars(env.trim());
         c.saveData();
     }

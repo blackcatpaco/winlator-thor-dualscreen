@@ -40,6 +40,7 @@ public class VotvLauncherActivity extends AppCompatActivity {
     private VotvTheme t;
     private FrameLayout stage;
     private TextView status;
+    private boolean launching;
     private boolean busy;
 
     @Override
@@ -202,7 +203,8 @@ public class VotvLauncherActivity extends AppCompatActivity {
                 + (game.get(VotvGame.S_API, 0) == 0 && game.get(VotvGame.S_RENDER, 0) == 1 ? " Lite" : "") + "  ·  "
                 + "CPU " + VotvGame.CPU[game.get(VotvGame.S_CPU, 1)] + "  ·  "
                 + (game.get(VotvGame.S_FPS, 0) == 0 ? "no frame cap" : VotvGame.FPS[game.get(VotvGame.S_FPS, 0)] + " fps cap") + "  ·  "
-                + "driver: " + game.driverName(game.prefs.getString(VotvGame.S_DRIVER, ""));
+                + "driver: " + game.driverName(game.prefs.getString(VotvGame.S_DRIVER, ""))
+                + (ThorLink.isEnabled(this) ? "  ·  game link on" : "");
     }
 
     private void showSettings() {
@@ -231,6 +233,15 @@ public class VotvLauncherActivity extends AppCompatActivity {
             pv.setText(on ? "On" : "Off");
         });
         panelRow.addView(pv, new LinearLayout.LayoutParams(t.px(320), ViewGroup.LayoutParams.MATCH_PARENT));
+        LinearLayout linkRow = settingRow(list, "Game link (beta)",
+                "Lets the panel read the game live (clock, download, dishes, map) through a small mod. Adds UE4SS to your game folder; Off removes it.");
+        TextView lv = button(ThorLink.isEnabled(this) ? "On" : "Off", 26, null);
+        lv.setOnClickListener(v -> {
+            boolean on = !ThorLink.isEnabled(this);
+            ThorLink.setEnabled(this, on);
+            lv.setText(on ? "On" : "Off");
+        });
+        linkRow.addView(lv, new LinearLayout.LayoutParams(t.px(320), ViewGroup.LayoutParams.MATCH_PARENT));
 
         gap(p, 12);
         LinearLayout row = row();
@@ -326,12 +337,23 @@ public class VotvLauncherActivity extends AppCompatActivity {
     }
 
     private void play() {
+        if (launching) return;
+        launching = true;
         game.prefs.edit().putLong(VotvGame.PREF_LAST_LAUNCH, System.currentTimeMillis()).apply();
-        try {
-            startActivity(game.launchIntent(this));
-        } catch (Exception e) {
-            Toast.makeText(this, "Couldn't start the game: " + e.getMessage(), Toast.LENGTH_LONG).show();
-        }
+        if (ThorLink.isEnabled(this)) Toast.makeText(this, "Setting up the game link...", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            // Install or remove the panel link mod so the game folder matches the setting.
+            String linkError = ThorLink.sync(this);
+            runOnUiThread(() -> {
+                launching = false;
+                if (linkError != null) Toast.makeText(this, linkError + " Starting without it.", Toast.LENGTH_LONG).show();
+                try {
+                    startActivity(game.launchIntent(this));
+                } catch (Exception e) {
+                    Toast.makeText(this, "Couldn't start the game: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            });
+        }, "ThorLinkSync").start();
     }
 
     private void openCreator() {

@@ -20,12 +20,18 @@ import com.winlator.cmod.xserver.Pointer;
 import com.winlator.cmod.xserver.XKeycode;
 import com.winlator.cmod.xserver.XServer;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
 /**
- * Voices of the Void bottom-screen panel (phase 1: input only, no game mod).
+ * Voices of the Void bottom-screen panel. Controls drive the game through input injection;
+ * with the game link on (ThorLink mod), pages also show live game state.
  * Pages: DOWNLOAD, COORDS, MAP, BASE, KIT, plus ATV (opened from KIT).
  * Design: /second-screen/DESIGN.md in the project files.
  */
@@ -48,13 +54,34 @@ public class VotvPanel implements BottomPanel {
     private FrameLayout host;
     private InputBridge bridge;
 
+    // ---- game link (optional): live state from the ThorLink mod
+    private GameLink link;
+    private JSONObject live;
+    private final List<GameLink.Listener> pageListeners = new ArrayList<>();
+    private final GameLink.Listener linkListener = s -> {
+        live = s;
+        updateLinkLamp();
+        updateClock();
+        for (GameLink.Listener l : new ArrayList<>(pageListeners)) l.onState(s);
+    };
+    private TextView linkLamp;
+    private Runnable updateClockNow;
+
     @Override
     public View createView(Context context, XServer xServer) {
         ctx = context;
         prefs = PreferenceManager.getDefaultSharedPreferences(context);
         bridge = new InputBridge(xServer);
         host = new FrameLayout(ctx);
+        if (ThorLink.isEnabled(ctx)) {
+            java.io.File dir = ThorLink.linkDir(ctx);
+            if (dir != null) {
+                link = new GameLink(dir);
+                link.start();
+            }
+        }
         build();
+        if (link != null) link.addListener(linkListener);
         return host;
     }
 
@@ -80,6 +107,13 @@ public class VotvPanel implements BottomPanel {
             tabViews[i] = tab;
             nav.addView(tab, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
         }
+        if (link != null) {
+            linkLamp = t.text("LINK", 18, VotvTheme.DIM, true);
+            linkLamp.setGravity(Gravity.CENTER);
+            linkLamp.setContentDescription("Game link status");
+            nav.addView(linkLamp, new LinearLayout.LayoutParams(t.px(72), ViewGroup.LayoutParams.MATCH_PARENT));
+            updateLinkLamp();
+        }
         nav.addView(nixieClock(), new LinearLayout.LayoutParams(t.px(268), ViewGroup.LayoutParams.MATCH_PARENT));
         root.addView(nav, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, t.px(88)));
 
@@ -100,9 +134,34 @@ public class VotvPanel implements BottomPanel {
     public void onDetach() {
         if (clockTick != null) main.removeCallbacks(clockTick);
         if (ctl != null) ctl.release();
+        if (link != null) {
+            link.removeListener(linkListener);
+            link.stop();
+            link = null;
+        }
+    }
+
+    private void updateLinkLamp() {
+        if (linkLamp == null) return;
+        boolean up = live != null && live.optBoolean("game", false);
+        linkLamp.setTextColor(up ? VotvTheme.GREEN : live != null ? VotvTheme.AMBER : VotvTheme.DIM);
+        if (up) linkLamp.setShadowLayer(t.px(8), 0, 0, VotvTheme.GREEN);
+        else linkLamp.setShadowLayer(0, 0, 0, 0);
+    }
+
+    private void updateClock() {
+        if (updateClockNow != null) updateClockNow.run();
+    }
+
+    /** Registers a live-state listener for the current page only (cleared when the page changes). */
+    private void onLive(GameLink.Listener l) {
+        if (link == null) return;
+        pageListeners.add(l);
+        l.onState(live);
     }
 
     private void showTab(int idx) {
+        pageListeners.clear();
         if (idx != SETUP_TAB) prefs.edit().putInt(PREF_TAB, idx).apply();
         for (int i = 0; i < tabViews.length; i++) {
             boolean on = i == idx;
@@ -160,10 +219,24 @@ public class VotvPanel implements BottomPanel {
         }
         c.setContentDescription("Clock");
         SimpleDateFormat f = new SimpleDateFormat("HHmm", Locale.US);
+        // With the game link up the tubes show the in-game time, otherwise the device time.
+        updateClockNow = () -> {
+            String s = f.format(new Date());
+            double h = GameLink.num(live, "clock.hour"), m = GameLink.num(live, "clock.minute");
+            boolean game = !Double.isNaN(h) && !Double.isNaN(m);
+            if (game) s = String.format(Locale.US, "%02d%02d", (int) h % 24, (int) m % 60);
+            String key = s + game;
+            if (key.equals(c.getTag())) return;
+            c.setTag(key);
+            for (int i = 0; i < 4; i++) {
+                tubes[i].setText(String.valueOf(s.charAt(i)));
+                tubes[i].setTextColor(game ? VotvTheme.NIXIE : Color.parseColor("#d9a77a"));
+            }
+            c.setContentDescription(game ? "In-game time" : "Clock");
+        };
         clockTick = new Runnable() {
             @Override public void run() {
-                String s = f.format(new Date());
-                for (int i = 0; i < 4; i++) tubes[i].setText(String.valueOf(s.charAt(i)));
+                updateClockNow.run();
                 main.postDelayed(this, 15000);
             }
         };
@@ -244,13 +317,15 @@ public class VotvPanel implements BottomPanel {
         LinearLayout page = col(g);
         LinearLayout knobs = add(page, row(g), 1);
         add(knobs, knobColumn("FREQUENCY", "plate_freq",
-                new String[]{"plate_1", "plate_10", "plate_100"}), 1);
+                new String[]{"plate_1", "plate_10", "plate_100"}, "fr"), 1);
         add(knobs, knobColumn("POLARITY", "plate_pol",
-                new String[]{"plate_1", "plate_5", "plate_15"}), 1);
+                new String[]{"plate_1", "plate_5", "plate_15"}, "po"), 1);
 
         LinearLayout bottom = row(g);
         add(page, bottom, 0).getLayoutParams().height = t.px(120);
-        add(bottom, hint("AIM AT THE KNOB YOU PICKED, THEN TURN.\nEACH CLICK = E + ONE WHEEL TICK."), 3);
+        String aim = "AIM AT THE KNOB YOU PICKED, THEN TURN.\nEACH CLICK = E + ONE WHEEL TICK.";
+        TextView status = add(bottom, hint(aim), 3);
+        onLive(st -> status.setText(linked(st) ? downloadStatus(st) : aim));
         LinearLayout press = row(0);
         press.setGravity(Gravity.CENTER);
         press.setBackground(t.panel());
@@ -264,7 +339,7 @@ public class VotvPanel implements BottomPanel {
         return page;
     }
 
-    private View knobColumn(String name, String plateRes, String[] stepRes) {
+    private View knobColumn(String name, String plateRes, String[] stepRes, String liveKey) {
         int g = t.px(14);
         LinearLayout c = panel(col(g));
         LinearLayout head = row(t.px(12));
@@ -275,6 +350,17 @@ public class VotvPanel implements BottomPanel {
         tlp.leftMargin = t.px(12);
         head.addView(tape, tlp);
         add(c, head, 0);
+        if (link != null) {
+            TextView readout = t.text("", 22, VotvTheme.GREEN, true);
+            readout.setBackground(t.screen());
+            readout.setPadding(t.px(12), t.px(6), t.px(12), t.px(6));
+            add(c, readout, 0);
+            onLive(st -> readout.setText(linked(st)
+                    ? "SIGNAL " + fmt(GameLink.num(st, "download." + liveKey), 2)
+                      + "   FILTER " + signed(GameLink.num(st, "download." + liveKey + "Offset"))
+                      + (Boolean.TRUE.equals(GameLink.bool(st, "download." + liveKey + "Filter")) ? "  ON" : "")
+                    : "WAITING FOR GAME LINK"));
+        }
 
         VotvDial dial = new VotvDial(ctx, t);
         dial.setOnStep(ctl::knobStep);
@@ -386,6 +472,12 @@ public class VotvPanel implements BottomPanel {
             map.addView(topo, new FrameLayout.LayoutParams(mapSize, mapSize));
         }
         map.addView(new GridOverlay(ctx, t), new FrameLayout.LayoutParams(mapSize, mapSize));
+        LiveMapOverlay rings = null, you = null;
+        if (link != null) {
+            rings = new LiveMapOverlay(ctx, t, false);
+            you = new LiveMapOverlay(ctx, t, true);
+            map.addView(rings, new FrameLayout.LayoutParams(mapSize, mapSize));
+        }
         page.addView(map, new LinearLayout.LayoutParams(mapSize, mapSize));
 
         LinearLayout side = col(t.px(14));
@@ -399,6 +491,7 @@ public class VotvPanel implements BottomPanel {
         TextView selInfo = t.text("", 24, VotvTheme.GREEN, true);
         selInfo.setBackground(t.screen());
         selInfo.setPadding(t.px(12), t.px(10), t.px(12), t.px(10));
+        TextView selLive = t.text("", 22, VotvTheme.AMBER, true);
         TextView cal = t.button("CALIBRATE", 22);
         TextView calNote = t.text("Types the command into the console:\nstand at the terminal first.", 16, VotvTheme.DIM, false);
 
@@ -470,7 +563,191 @@ public class VotvPanel implements BottomPanel {
         });
         add(side, info, 1);
         refresh.run();
+        if (link != null) {
+            map.addView(you, new FrameLayout.LayoutParams(mapSize, mapSize));
+            add(info, selLive, 0);
+            final LiveMapOverlay ringsF = rings, youF = you;
+            onLive(st -> {
+                MapFit fit = linked(st) ? MapFit.from(st.optJSONArray("dishes")) : null;
+                ringsF.update(st, fit);
+                youF.update(st, fit);
+                if (!linked(st)) { selLive.setText("WAITING FOR GAME LINK"); return; }
+                StringBuilder b = new StringBuilder();
+                double c = MapFit.calibrationOf(st.optJSONArray("dishes"), mapSel);
+                if (!Double.isNaN(c)) b.append("CALIBRATION ").append(pct(MapFit.calibration01(st.optJSONArray("dishes"), c) )).append('\n');
+                float[] me = fit == null ? null : fit.player(st);
+                b.append(me == null ? "YOU: --" : "YOU: GRID " + "ABCDEFGH".charAt(clamp((int) (me[0] / 108.75f))) + (clamp((int) (me[1] / 108.75f)) + 1));
+                selLive.setText(b);
+            });
+        }
         return page;
+    }
+
+    private static int clamp(int i) { return Math.max(0, Math.min(7, i)); }
+
+    /**
+     * World-to-map transform fitted from the dishes the mod reports: each dish's world X/Y
+     * against its letter's spot on the map (SITES). Least squares, 2D affine.
+     */
+    static final class MapFit {
+        final double[] ax, ay;   // map = a0*x + a1*y + a2
+
+        private MapFit(double[] ax, double[] ay) { this.ax = ax; this.ay = ay; }
+
+        static String letterOf(JSONObject d) {
+            String name = d.optString("name", "").toLowerCase(Locale.US);
+            for (int i = 0; i < NATO.length; i++) if (!name.isEmpty() && name.contains(NATO[i])) return String.valueOf((char) ('A' + i));
+            int idx = d.optInt("i", -1);
+            return idx >= 0 && idx < 25 ? String.valueOf((char) ('A' + idx)) : null;
+        }
+
+        static double calibrationOf(JSONArray dishes, String letter) {
+            if (dishes == null) return Double.NaN;
+            for (int i = 0; i < dishes.length(); i++) {
+                JSONObject d = dishes.optJSONObject(i);
+                if (d != null && letter.equals(letterOf(d)) && d.has("cal")) return d.optDouble("cal", Double.NaN);
+            }
+            return Double.NaN;
+        }
+
+        /** Calibration as 0..1 whether the game stores 0..1 or 0..100. */
+        static double calibration01(JSONArray dishes, double v) {
+            double max = 0;
+            if (dishes != null) for (int i = 0; i < dishes.length(); i++) {
+                JSONObject d = dishes.optJSONObject(i);
+                if (d != null) max = Math.max(max, d.optDouble("cal", 0));
+            }
+            return max > 1.5 ? v / 100.0 : v;
+        }
+
+        static MapFit from(JSONArray dishes) {
+            if (dishes == null) return null;
+            List<double[]> pts = new ArrayList<>();
+            for (int i = 0; i < dishes.length(); i++) {
+                JSONObject d = dishes.optJSONObject(i);
+                if (d == null || !d.has("x") || !d.has("y")) continue;
+                String l = letterOf(d);
+                if (l == null) continue;
+                Object[] site = null;
+                for (Object[] st : SITES) if (st[0].equals(l)) site = st;
+                if (site == null) continue;
+                pts.add(new double[]{d.optDouble("x"), d.optDouble("y"), (Integer) site[1], (Integer) site[2]});
+            }
+            if (pts.size() < 4) return null;
+            double[] ax = solve(pts, 2), ay = solve(pts, 3);
+            if (ax == null || ay == null) return null;
+            // Reject a bad fit (wrong letters): the dishes must land near their spots.
+            double err = 0;
+            for (double[] p : pts) {
+                double ex = ax[0] * p[0] + ax[1] * p[1] + ax[2] - p[2];
+                double ey = ay[0] * p[0] + ay[1] * p[1] + ay[2] - p[3];
+                err += ex * ex + ey * ey;
+            }
+            if (Math.sqrt(err / pts.size()) > 45) return null;
+            return new MapFit(ax, ay);
+        }
+
+        /** Least squares for target column col: [x y 1] a = t. Returns null if degenerate. */
+        private static double[] solve(List<double[]> pts, int col) {
+            double[][] m = new double[3][4];
+            for (double[] p : pts) {
+                double[] r = {p[0], p[1], 1};
+                for (int i = 0; i < 3; i++) {
+                    for (int j = 0; j < 3; j++) m[i][j] += r[i] * r[j];
+                    m[i][3] += r[i] * p[col];
+                }
+            }
+            for (int c = 0; c < 3; c++) {
+                int piv = c;
+                for (int r = c + 1; r < 3; r++) if (Math.abs(m[r][c]) > Math.abs(m[piv][c])) piv = r;
+                if (Math.abs(m[piv][c]) < 1e-9) return null;
+                double[] tmp = m[c]; m[c] = m[piv]; m[piv] = tmp;
+                for (int r = 0; r < 3; r++) {
+                    if (r == c) continue;
+                    double f = m[r][c] / m[c][c];
+                    for (int k = c; k < 4; k++) m[r][k] -= f * m[c][k];
+                }
+            }
+            return new double[]{m[0][3] / m[0][0], m[1][3] / m[1][1], m[2][3] / m[2][2]};
+        }
+
+        float[] map(double x, double y) {
+            return new float[]{(float) (ax[0] * x + ax[1] * y + ax[2]), (float) (ay[0] * x + ay[1] * y + ay[2])};
+        }
+
+        /** Player position on the map plus a unit heading vector, or null. */
+        float[] player(JSONObject s) {
+            double x = GameLink.num(s, "player.x"), y = GameLink.num(s, "player.y");
+            if (Double.isNaN(x) || Double.isNaN(y)) return null;
+            float[] p = map(x, y);
+            double yaw = Math.toRadians(GameLink.num(s, "player.yaw"));
+            if (Double.isNaN(yaw)) return new float[]{p[0], p[1], 0, 0};
+            double dx = Math.cos(yaw), dy = Math.sin(yaw);
+            double hx = ax[0] * dx + ax[1] * dy, hy = ay[0] * dx + ay[1] * dy;
+            double len = Math.hypot(hx, hy);
+            return new float[]{p[0], p[1], (float) (hx / len), (float) (hy / len)};
+        }
+    }
+
+    /** Dish calibration rings (under the labels) or the player's arrow (on top), from the game link. */
+    private static class LiveMapOverlay extends View {
+        private final VotvTheme t;
+        private final boolean player;
+        private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Path arrow = new android.graphics.Path();
+        private JSONObject s;
+        private MapFit fit;
+
+        LiveMapOverlay(Context c, VotvTheme t, boolean player) {
+            super(c);
+            this.t = t;
+            this.player = player;
+            setWillNotDraw(false);
+        }
+
+        void update(JSONObject s, MapFit fit) {
+            this.s = linked(s) ? s : null;
+            this.fit = fit;
+            invalidate();
+        }
+
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            if (s == null) return;
+            float k = t.px(1000) / 1000f;
+            if (!player) {
+                JSONArray dishes = s.optJSONArray("dishes");
+                if (dishes == null) return;
+                p.setStyle(android.graphics.Paint.Style.STROKE);
+                p.setStrokeWidth(t.px(4));
+                for (int i = 0; i < dishes.length(); i++) {
+                    JSONObject d = dishes.optJSONObject(i);
+                    if (d == null || !d.has("cal")) continue;
+                    String l = MapFit.letterOf(d);
+                    Object[] site = l == null ? null : find(l);
+                    if (site == null || !site[0].equals(l)) continue;
+                    double cal = MapFit.calibration01(dishes, d.optDouble("cal"));
+                    p.setColor(cal >= 0.95 ? VotvTheme.GREEN : cal >= 0.5 ? VotvTheme.AMBER : VotvTheme.RED);
+                    c.drawCircle((Integer) site[1] * k, (Integer) site[2] * k, t.px(31), p);
+                }
+                return;
+            }
+            float[] me = fit == null ? null : fit.player(s);
+            if (me == null) return;
+            float x = me[0] * k, y = me[1] * k, r = t.px(18);
+            float hx = me[2], hy = me[3];
+            if (hx == 0 && hy == 0) hy = -1;
+            arrow.reset();
+            arrow.moveTo(x + hx * r * 1.4f, y + hy * r * 1.4f);
+            arrow.lineTo(x - hx * r + hy * r * 0.8f, y - hy * r - hx * r * 0.8f);
+            arrow.lineTo(x - hx * r * 0.4f, y - hy * r * 0.4f);
+            arrow.lineTo(x - hx * r - hy * r * 0.8f, y - hy * r + hx * r * 0.8f);
+            arrow.close();
+            p.setStyle(android.graphics.Paint.Style.FILL);
+            p.setColor(VotvTheme.AMBER);
+            p.setShadowLayer(t.px(8), 0, 0, Color.parseColor("#ff5a00"));
+            c.drawPath(arrow, p);
+            p.clearShadowLayer();
+        }
     }
 
     private static Object[] find(String id) {
@@ -542,6 +819,11 @@ public class VotvPanel implements BottomPanel {
         }), 0).getLayoutParams().height = t.px(64);
 
         LinearLayout notes = add(page, panel(col(t.px(12))), 1);
+        if (link != null) {
+            add(notes, tapeRow("BASE STATUS"), 0);
+            TextView base = add(notes, hint(""), 0);
+            onLive(st -> base.setText(linked(st) ? baseStatus(st) : "WAITING FOR GAME LINK"));
+        }
         add(notes, tapeRow("NOTEPAD"), 0);
         TextView pad = t.text(prefs.getString(PREF_NOTES, "Bao's dishes:\n"), 28, Color.parseColor("#1c1a14"), false);
         pad.setGravity(Gravity.TOP | Gravity.START);
@@ -669,7 +951,22 @@ public class VotvPanel implements BottomPanel {
         add(page, about, 0);
         TextView status = hint("Settings for resolution, frame cap and graphics live in the launcher.");
         add(page, status, 0);
-        add(page, new View(ctx), 1);
+        if (link != null) {
+            add(page, tapeRow("GAME LINK"), 0);
+            TextView ls = t.text("", 20, VotvTheme.GREEN, true);
+            ls.setBackground(t.screen());
+            ls.setPadding(t.px(14), t.px(10), t.px(14), t.px(10));
+            ls.setGravity(Gravity.TOP | Gravity.START);
+            add(page, ls, 1);
+            onLive(st -> ls.setText(linkReport(st)));
+            LinearLayout lb = row(g);
+            add(page, lb, 0).getLayoutParams().height = t.px(84);
+            add(lb, ctl.action("PING", 22, () -> link.send("ping")), 1);
+            add(lb, ctl.action("SAVE GAME DATA DUMP", 22, () -> link.send("dump")), 2);
+        } else {
+            add(page, hint("Turn on Game link (beta) in the launcher's settings to see live game data here."), 0);
+            add(page, new View(ctx), 1);
+        }
         LinearLayout buttons = row(g);
         add(page, buttons, 0).getLayoutParams().height = t.px(110);
         if (!ready) {
@@ -705,6 +1002,71 @@ public class VotvPanel implements BottomPanel {
         });
         add(buttons, quit, 1);
         return page;
+    }
+
+    // ---------------------------------------------------------------- live state helpers
+    private static boolean linked(JSONObject s) {
+        return s != null && s.optBoolean("game", false);
+    }
+
+    static String fmt(double v, int decimals) {
+        if (Double.isNaN(v)) return "--";
+        return String.format(Locale.US, "%." + decimals + "f", v);
+    }
+
+    static String signed(double v) {
+        if (Double.isNaN(v)) return "--";
+        return String.format(Locale.US, "%+.2f", v);
+    }
+
+    /** Game values come as 0..1 or 0..100 depending on the variable; show both as a percent. */
+    static String pct(double v) {
+        if (Double.isNaN(v)) return "--";
+        if (Math.abs(v) <= 1.0001) v *= 100;
+        return Math.round(v) + "%";
+    }
+
+    private static String baseStatus(JSONObject s) {
+        StringBuilder b = new StringBuilder();
+        double day = GameLink.num(s, "clock.dayNum");
+        if (Double.isNaN(day)) day = GameLink.num(s, "clock.day");
+        double h = GameLink.num(s, "clock.hour"), m = GameLink.num(s, "clock.minute");
+        b.append("DAY ").append(Double.isNaN(day) ? "--" : String.valueOf((int) day));
+        if (!Double.isNaN(h) && !Double.isNaN(m)) b.append(String.format(Locale.US, "  %02d:%02d", (int) h, (int) m));
+        if (Boolean.TRUE.equals(GameLink.bool(s, "clock.rain"))) b.append("  RAIN");
+        double pts = GameLink.num(s, "save.points");
+        b.append("\nPOINTS ").append(Double.isNaN(pts) ? "--" : String.valueOf((long) pts));
+        double used = GameLink.num(s, "power.used"), total = GameLink.num(s, "power.total");
+        b.append("\nPOWER ").append(fmt(used, 0)).append(" / ").append(fmt(total, 0));
+        double broken = GameLink.num(s, "power.brokenServers");
+        if (!Double.isNaN(broken) && broken > 0) b.append("   SERVERS DOWN ").append((int) broken);
+        return b.toString();
+    }
+
+    private String linkReport(JSONObject s) {
+        if (s == null) return "NO SIGNAL FROM THE MOD YET.\nIt starts once the game has loaded. If this stays empty,\nthe mod loader may not run on this setup: try CPU translation Stable.\nLink folder: " + link.dir();
+        StringBuilder b = new StringBuilder();
+        b.append("MOD v").append(s.optInt("mod")).append("   TICK ").append(s.optLong("tick"))
+                .append(linked(s) ? "   IN GAME" : "   MAIN MENU / LOADING").append('\n');
+        String err = s.optString("error", "");
+        if (!err.isEmpty()) b.append("ERROR ").append(err).append('\n');
+        JSONArray log = s.optJSONArray("log");
+        if (log != null) for (int i = Math.max(0, log.length() - 5); i < log.length(); i++) b.append("> ").append(log.optString(i)).append('\n');
+        b.append("Dump file: ").append(new java.io.File(link.dir(), "dump.txt"));
+        return b.toString();
+    }
+
+    private static String downloadStatus(JSONObject s) {
+        boolean dl = Boolean.TRUE.equals(GameLink.bool(s, "download.active"));
+        boolean pr = Boolean.TRUE.equals(GameLink.bool(s, "process.active"));
+        StringBuilder b = new StringBuilder();
+        b.append(dl ? "DOWNLOADING " + pct(GameLink.num(s, "download.progress")) : "DOWNLOAD IDLE");
+        double det = GameLink.num(s, "download.detect");
+        if (!Double.isNaN(det)) b.append("   DETECT ").append(pct(det));
+        b.append('\n').append(pr ? "PROCESSING " + pct(GameLink.num(s, "process.progress")) : "PROCESSOR IDLE");
+        double pw = GameLink.num(s, "power.ratio");
+        if (!Double.isNaN(pw)) b.append("   POWER ").append(pct(pw));
+        return b.toString();
     }
 
     /** Map grid A-H / 1-8 drawn over the map (or alone in the plain look). */
