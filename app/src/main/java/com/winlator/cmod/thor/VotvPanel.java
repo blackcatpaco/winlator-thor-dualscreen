@@ -228,15 +228,15 @@ public class VotvPanel implements BottomPanel {
     private View nixieClock() {
         LinearLayout c = new LinearLayout(ctx);
         c.setGravity(Gravity.CENTER);
-        c.setPadding(t.px(10), t.px(6), t.px(10), t.px(6));
+        c.setPadding(t.px(10), t.px(3), t.px(10), t.px(3));
         c.setBackground(new ClockHousing());
         VotvNixie.Tube[] tubes = new VotvNixie.Tube[4];
         VotvNixie.Colon colon = new VotvNixie.Colon(ctx, t);
         for (int i = 0; i < 4; i++) {
             tubes[i] = new VotvNixie.Tube(ctx, t);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(t.px(46), t.px(86));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(t.px(44), t.px(98));
             lp.setMargins(t.px(2), 0, t.px(2), 0);
-            if (i == 2) c.addView(colon, new LinearLayout.LayoutParams(t.px(14), t.px(86)));
+            if (i == 2) c.addView(colon, new LinearLayout.LayoutParams(t.px(16), t.px(98)));
             c.addView(tubes[i], lp);
         }
         c.setContentDescription("Clock");
@@ -281,6 +281,23 @@ public class VotvPanel implements BottomPanel {
             p.setStrokeWidth(t.px(1.5f));
             p.setColor(Color.argb(60, 255, 255, 255));
             cv.drawLine(r.left + rad, r.top + t.px(1), r.right - rad, r.top + t.px(1), p);
+            // the tubes stand on a worn wooden plinth, like a bench-built clock
+            float plank = t.px(10);
+            android.graphics.RectF wood = new android.graphics.RectF(win.left, win.bottom - plank, win.right, win.bottom);
+            p.setStyle(android.graphics.Paint.Style.FILL);
+            p.setShader(new android.graphics.LinearGradient(0, wood.top, 0, wood.bottom,
+                    Color.parseColor("#a8703a"), Color.parseColor("#55331a"), android.graphics.Shader.TileMode.CLAMP));
+            cv.drawRect(wood, p);
+            p.setShader(null);
+            p.setStrokeWidth(Math.max(1, t.px(0.8f)));
+            p.setStyle(android.graphics.Paint.Style.STROKE);
+            p.setColor(Color.argb(70, 30, 15, 5));
+            for (int i = 1; i < 4; i++) {
+                float y = wood.top + plank * i / 4f;
+                cv.drawLine(wood.left, y, wood.right, y + t.px(i % 2 == 0 ? 1 : -1), p);
+            }
+            p.setColor(Color.argb(90, 255, 210, 160));
+            cv.drawLine(wood.left, wood.top, wood.right, wood.top, p);
             p.setStyle(android.graphics.Paint.Style.FILL);
             float sr = t.px(3);
             for (float y : new float[]{r.top + t.px(9), r.bottom - t.px(9)}) {

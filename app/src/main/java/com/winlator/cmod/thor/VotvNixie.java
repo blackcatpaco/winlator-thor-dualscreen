@@ -23,12 +23,13 @@ final class VotvNixie {
     static final int GLOW = Color.parseColor("#ff6a10");
     static final int CORE = Color.parseColor("#ffd9a8");
 
-    /** One tube. */
+    /** One tube, IN-14 style: tall clear glass, domed top with a sealed tip, wire cage inside. */
     static final class Tube extends View {
         private final VotvTheme t;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path glass = new Path();
-        private final Path hex = new Path();
+        private final Path mesh = new Path();
+        private float top, bottom, cageTop, cageBottom;
         private char digit = '0';
         private boolean bright = true;
 
@@ -48,54 +49,74 @@ final class VotvNixie {
         }
 
         @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
-            float base = h * 0.17f;
+            float tip = h * 0.09f;            // sealed exhaust tip
+            top = tip;
+            bottom = h - t.px(12);            // stands on the clock's wooden plinth
             float r = w * 0.5f;
             glass.rewind();
-            glass.moveTo(0, r);
-            glass.arcTo(new RectF(0, 0, w, 2 * r), 180, 180);
-            glass.lineTo(w, h - base);
-            glass.lineTo(0, h - base);
+            // cylinder with a full dome, rounded shoulders at the base
+            glass.moveTo(0, top + r);
+            glass.arcTo(new RectF(0, top, w, top + 2 * r), 180, 180);
+            glass.lineTo(w, bottom - t.px(4));
+            glass.quadTo(w, bottom, w - t.px(4), bottom);
+            glass.lineTo(t.px(4), bottom);
+            glass.quadTo(0, bottom, 0, bottom - t.px(4));
             glass.close();
-            // hex anode mesh
-            hex.rewind();
-            float s = w * 0.085f;
-            float hh = (float) (Math.sqrt(3) * s);
-            for (float y = r * 0.55f, row = 0; y < h - base; y += hh / 2, row++) {
-                for (float x = (row % 2 == 0 ? 0 : 1.5f * s); x < w + s; x += 3 * s) {
-                    for (int k = 0; k < 6; k++) {
-                        double a = Math.toRadians(60 * k);
-                        float px = x + (float) Math.cos(a) * s, py = y + (float) Math.sin(a) * s;
-                        if (k == 0) hex.moveTo(px, py); else hex.lineTo(px, py);
-                    }
-                    hex.close();
-                }
+            cageTop = top + r * 0.95f;
+            cageBottom = bottom - h * 0.06f;
+            // diamond wire mesh (the anode) across the cage
+            mesh.rewind();
+            float step = w * 0.16f;
+            float left = w * 0.14f, right = w * 0.86f;
+            for (float x = left - (cageBottom - cageTop); x < right; x += step) {
+                mesh.moveTo(x, cageBottom);
+                mesh.lineTo(x + (cageBottom - cageTop), cageTop);
+                mesh.moveTo(x, cageTop);
+                mesh.lineTo(x + (cageBottom - cageTop), cageBottom);
             }
         }
 
         @Override protected void onDraw(Canvas c) {
             float w = getWidth(), h = getHeight();
-            float base = h * 0.17f;
-            float gh = h - base;
             int glow = bright ? GLOW : Color.parseColor("#c4581c");
             int core = bright ? CORE : Color.parseColor("#e8b48a");
+            float left = w * 0.14f, right = w * 0.86f;
 
-            // tube interior: smoky glass lit warm from the digit
-            c.save();
-            c.clipPath(glass);
+            // sealed tip on top of the dome
             p.setStyle(Paint.Style.FILL);
-            p.setShader(new RadialGradient(w / 2, gh * 0.58f, w * 0.9f,
-                    Color.argb(bright ? 120 : 70, 255, 90, 20), Color.parseColor("#0d0705"), Shader.TileMode.CLAMP));
-            c.drawRect(0, 0, w, gh, p);
+            p.setShader(new LinearGradient(0, 0, w, 0, Color.argb(120, 160, 150, 140), Color.argb(220, 230, 225, 215), Shader.TileMode.MIRROR));
+            Path tipPath = new Path();
+            tipPath.moveTo(w / 2 - w * 0.12f, top + t.px(2));
+            tipPath.quadTo(w / 2 - w * 0.05f, top * 0.55f, w / 2, 0);
+            tipPath.quadTo(w / 2 + w * 0.05f, top * 0.55f, w / 2 + w * 0.12f, top + t.px(2));
+            tipPath.close();
+            c.drawPath(tipPath, p);
             p.setShader(null);
 
-            // unlit cathodes behind the lit one
-            p.setMaskFilter(null);
+            c.save();
+            c.clipPath(glass);
+            // clear glass: you see the dark housing through it, warmed around the digit
+            p.setShader(new RadialGradient(w / 2, (cageTop + cageBottom) / 2, w * 0.95f,
+                    Color.argb(bright ? 110 : 60, 255, 100, 30), Color.argb(25, 255, 230, 200), Shader.TileMode.CLAMP));
+            c.drawRect(0, 0, w, h, p);
+            p.setShader(null);
+
+            // cage: mica spacer near the top, side rods, a wire across the bottom
+            p.setColor(Color.argb(150, 200, 190, 175));
+            c.drawRect(w * 0.08f, cageTop - t.px(5), w * 0.92f, cageTop - t.px(2), p);
             p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(Math.max(1, t.px(1.2f)));
-            p.setColor(Color.argb(70, 120, 90, 70));
-            float size = gh * 0.74f;
+            p.setStrokeWidth(Math.max(1, t.px(1.4f)));
+            p.setColor(Color.argb(170, 150, 140, 130));
+            c.drawLine(left, cageTop - t.px(2), left, cageBottom, p);
+            c.drawLine(right, cageTop - t.px(2), right, cageBottom, p);
+            c.drawLine(left, cageBottom, right, cageBottom, p);
+
+            // unlit cathodes stacked behind the lit one
+            p.setStrokeWidth(Math.max(1, t.px(1.1f)));
+            p.setColor(Color.argb(80, 140, 110, 90));
+            float size = (cageBottom - cageTop) * 0.92f;
             p.setTextSize(size);
-            float ty = gh * 0.56f + size * 0.36f;
+            float ty = cageBottom - (cageBottom - cageTop) * 0.10f;
             for (char d : "1234567890".toCharArray()) if (d != digit) c.drawText(String.valueOf(d), w / 2, ty, p);
 
             // the lit digit: wide soft glow, tighter glow, hot core
@@ -113,44 +134,35 @@ final class VotvNixie {
             p.setColor(core);
             c.drawText(ds, w / 2, ty, p);
 
-            // anode mesh in front
+            // anode mesh in front of the digits
+            c.save();
+            c.clipRect(left, cageTop, right, cageBottom);
             p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(Math.max(1, t.px(0.8f)));
-            p.setColor(Color.argb(90, 40, 30, 26));
-            c.drawPath(hex, p);
+            p.setStrokeWidth(Math.max(1, t.px(0.7f)));
+            p.setColor(Color.argb(110, 70, 45, 30));
+            c.drawPath(mesh, p);
+            c.restore();
 
-            // glass: left highlight streak, right rim reflection
+            // cylinder reflections: bright streak down the left, softer one on the right
             p.setStyle(Paint.Style.FILL);
             p.setShader(new LinearGradient(0, 0, w, 0,
-                    new int[]{Color.argb(0, 255, 255, 255), Color.argb(80, 255, 245, 230), Color.argb(0, 255, 255, 255),
-                            Color.argb(0, 255, 255, 255), Color.argb(45, 255, 230, 210)},
-                    new float[]{0.04f, 0.16f, 0.32f, 0.82f, 0.96f}, Shader.TileMode.CLAMP));
-            c.drawRect(0, 0, w, gh, p);
+                    new int[]{Color.argb(120, 255, 255, 255), Color.argb(10, 255, 255, 255), Color.argb(150, 255, 250, 240),
+                            Color.argb(0, 255, 255, 255), Color.argb(0, 255, 255, 255), Color.argb(70, 255, 240, 225), Color.argb(130, 255, 255, 255)},
+                    new float[]{0f, 0.06f, 0.13f, 0.24f, 0.78f, 0.9f, 1f}, Shader.TileMode.CLAMP));
+            c.drawRect(0, 0, w, h, p);
             p.setShader(null);
             c.restore();
 
-            // envelope outline and getter tip
+            // glass edge
             p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(t.px(1.5f));
-            p.setColor(Color.argb(150, 190, 170, 150));
+            p.setStrokeWidth(t.px(1.4f));
+            p.setColor(Color.argb(170, 215, 205, 195));
             c.drawPath(glass, p);
-            p.setStyle(Paint.Style.FILL);
-            p.setColor(Color.argb(170, 200, 190, 180));
-            c.drawCircle(w / 2, t.px(2.5f), t.px(2.5f), p);
 
-            // socket: bakelite with a metal collar
-            float sy = h - base;
-            p.setShader(new LinearGradient(0, sy, 0, h, Color.parseColor("#3a2e26"), Color.parseColor("#0c0907"), Shader.TileMode.CLAMP));
-            c.drawRoundRect(-t.px(1), sy, w + t.px(1), h, t.px(3), t.px(3), p);
-            p.setShader(new LinearGradient(0, 0, w, 0,
-                    new int[]{Color.parseColor("#5d564e"), Color.parseColor("#c8beb2"), Color.parseColor("#4a443e")},
-                    null, Shader.TileMode.CLAMP));
-            c.drawRect(0, sy, w, sy + t.px(4), p);
-            p.setShader(null);
         }
     }
 
-    /** Two neon dots for the colon. */
+    /** A small INS-1 style neon bulb standing between the hours and minutes. */
     static final class Colon extends View {
         private final VotvTheme t;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -170,19 +182,23 @@ final class VotvNixie {
 
         @Override protected void onDraw(Canvas c) {
             float w = getWidth(), h = getHeight();
-            float r = Math.min(w * 0.28f, t.px(5));
-            for (float fy : new float[]{0.36f, 0.62f}) {
-                float y = h * fy * 0.9f;
-                p.setStyle(Paint.Style.FILL);
-                p.setColor(Color.argb(60, 160, 140, 120));
-                c.drawCircle(w / 2, y, r * 1.7f, p);   // tiny glass bulb
-                p.setColor(bright ? GLOW : Color.parseColor("#b04c18"));
-                p.setMaskFilter(new BlurMaskFilter(t.px(6), BlurMaskFilter.Blur.NORMAL));
-                c.drawCircle(w / 2, y, r * 1.3f, p);
-                p.setMaskFilter(null);
-                p.setColor(bright ? CORE : Color.parseColor("#e0a070"));
-                c.drawCircle(w / 2, y, r * 0.7f, p);
-            }
+            float bw = Math.min(w * 0.7f, t.px(9)), bh = bw * 2.2f;
+            float bottom = h - t.px(12);
+            RectF bulb = new RectF(w / 2 - bw / 2, bottom - bh, w / 2 + bw / 2, bottom);
+            // glow first, then the glass over it
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(bright ? GLOW : Color.parseColor("#b04c18"));
+            p.setMaskFilter(new BlurMaskFilter(t.px(6), BlurMaskFilter.Blur.NORMAL));
+            c.drawCircle(w / 2, bulb.centerY() + bh * 0.08f, bw * 0.45f, p);
+            p.setMaskFilter(null);
+            p.setColor(bright ? CORE : Color.parseColor("#e0a070"));
+            c.drawCircle(w / 2, bulb.centerY() + bh * 0.08f, bw * 0.2f, p);
+            p.setColor(Color.argb(60, 230, 220, 210));
+            c.drawRoundRect(bulb, bw / 2, bw / 2, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(Math.max(1, t.px(1)));
+            p.setColor(Color.argb(170, 215, 205, 195));
+            c.drawRoundRect(bulb, bw / 2, bw / 2, p);
         }
     }
 }
