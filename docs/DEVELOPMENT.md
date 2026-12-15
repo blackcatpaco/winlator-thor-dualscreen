@@ -1,4 +1,6 @@
-# VotV Thor
+# Development notes
+
+How the VotV Dual Screen app is put together. For players, see the [README](../README.md).
 
 A Voices of the Void launcher for the AYN Thor. [Winlator Ludashi](https://github.com/StevenMXZ/winlator-ludashi)
 does the work under the hood (Wine, Box64/FEX, DXVK, Turnip), but none of its menus are shown. The app opens

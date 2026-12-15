@@ -1,59 +1,61 @@
+<p align="center"><img src="docs/logo.png" alt="Voices of the Void Dual Screen" width="720"></p>
 
+# Voices of the Void Dual Screen
 
-<p align="center">
-  <img src="logo.png" alt="Winlator Bionic" width="600">
-</p>
+A Voices of the Void launcher for the **AYN Thor** dual-screen handheld. The game runs on the top screen and a
+custom control panel runs on the bottom screen: download knobs, coordinates, the map, base status and console macros.
 
-# Winlator Bionic
+This is a fork of [Winlator Ludashi](https://github.com/StevenMXZ/winlator-ludashi), a Windows-on-Android emulator,
+used only as the engine underneath (Wine, FEX/Box64, DXVK, Turnip). None of Winlator's menus are shown. The app
+does one thing: get Voices of the Void running well on the Thor.
 
-> **AYN Thor dual-screen edition:** see [THOR.md](THOR.md) for the bottom-screen panel and Obtainium installs.
+> Unofficial fan project. Not affiliated with MrDrNose or EternityDev.
 
-[![Downloads](https://img.shields.io/github/downloads/StevenMXZ/Winlator-Ludashi/total.svg?style=flat-square&label=downloads)](https://github.com/StevenMXZ/Winlator-Ludashi/releases) [![Stars](https://img.shields.io/github/stars/StevenMXZ/Winlator-Ludashi?style=flat-square&logo=github&color=ffb300)](https://github.com/StevenMXZ/Winlator-Ludashi/stargazers) [![Discord](https://img.shields.io/badge/Discord-Join-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/JWdQqXkayG)
+## You need your own copy of the game
 
-Winlator is an Android application that lets you run Windows (x86\_64) applications with Wine. It supports standard `x86_64` containers using Box86/Box64, as well as `Arm64EC` containers which utilize FEXCore (for 64/32-bit) or an optional WowBox64 (for 32-bit).
+**This repository and the app contain no game files.** Voices of the Void is made by MrDrNose. Get it from the
+creator's page and support them there: **[mrdrnose.itch.io/votv](https://mrdrnose.itch.io/votv)**.
 
-This is a fork of the **Winlator Bionic** project by [Pipetto-crypto](https://github.com/Pipetto-crypto/winlator).
+Unzip the game anywhere on the device (for example your Download folder). On first launch the app asks for file
+access, finds the game folder (or lets you pick it), and reads the panel's art and fonts from your own copy.
 
-## APK Build Explanations
+## Install
 
-### what is Ludashi?
+Use [Obtainium](https://github.com/ImranR98/Obtainium) and add this repository's URL. Every push to `main`
+publishes a new release (`thor-v5.0.N`), and Obtainium keeps it updated. You can also download the APK from
+[Releases](../../releases).
 
-The Ludashi Build is functionally identical to the standard Bionic app, but the package name has been renamed to mimic Ludashi, a popular benchmark app. Some Android phones — especially Xiaomi devices — may automatically enable performance mode when such apps are detected, potentially reducing throttling and boosting performance slightly.
+The app uses Winlator Ludashi's package name with a different signature, so uninstall Winlator Ludashi first
+(back up its containers if you use it).
 
-### Dev-Vanilla Build
+## Using it
 
-This is the standard, unmodified build. It uses the original package name, which allows it to be installed alongside other popular Winlator forks (like the coffincolors version) without any package conflicts.
+- **Home**: PLAY, SETTINGS, SAVE CRASH REPORT, CHANGE GAME FILES.
+- **Settings**: only what affects the game: resolution, frame cap, graphics API (DX11 / DX12 / Vulkan), renderer
+  (Full or Lite), CPU translation (Stable / Balanced / Fast), GPU driver (import a Turnip `.zip`), shader stutter
+  fix, performance overlay, bottom panel on/off, and auto-fix crashes.
+- **Auto-fix crashes**: after a crash, the next PLAY tries a safer setup, one step at a time. The order is CPU Stable,
+  then Vulkan, then DX11 Lite, then the default driver, then 960x540.
+- **In game**: back asks before quitting. The bottom panel has tabs for DOWNLOAD, COORDS, MAP, BASE, KIT and GAME
+  (credits, quit).
+- **Crash reports**: SAVE CRASH REPORT writes a zip with Unreal's logs to `Download/VotV-Thor`.
 
-### RedMagic Build
+## Status
 
-This build mimics the package name of Genshin Impact. This is specifically designed for RedMagic devices, as the phone's software may detect this package name to enable hardware-specific gaming enhancements, such as built-in frame generation (framegen). Using this build may unlock these features and improve performance on supported RedMagic phones.
+Early and in active testing on the Thor Max (Snapdragon 8 Gen 2). The game boots, and stability work is ongoing.
+See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for how it's built.
 
-# Installation
+## Building
 
-1.  Download and install the latest APK from this repository's [Releases section](https://github.com/StevenMXZ/Winlator-Ludashi/releases) (choose your preferred build: `dev-vanilla`, `ludashi`, or `redmagic`).
-2.  Launch the app and wait for the installation process to finish.
+`./gradlew assembleDebug` with Android SDK 35, NDK 29.0.14206865, CMake 3.22.1, `glslang-tools`, and the Rust target
+`aarch64-linux-android`, after `git submodule update --init --recursive`. CI in
+[`.github/workflows/thor-release.yml`](.github/workflows/thor-release.yml) does the same and fails if any game file
+ends up in the APK.
 
-# Useful Tips
+## Credits
 
-  - Here is a tutorial from ZeroKimchi channel on how to use Winlator Bionic:
-    https://youtu.be/EJDWZUGF9sk?si=e3Z-DdmMJSYKduWz
-  - If you are using an `x86_64` container and experiencing performance issues, try changing the Box86/Box64 preset to **Performance** in Container Settings -\> Advanced Tab.
-  - If you are using an `Arm64EC` container, try swapping between different FEXCore versions (2505,2507 etc) in the container settings for better compatibility or performance.
-  - For applications that use .NET Framework, try installing Wine Mono found in Start Menu -\> System Tools.
-  - If some older games don't open, try adding the environment variable MESA\_EXTENSION\_MAX\_YEAR=2003 in Container Settings -\> Environment Variables.
-  - Try running the games using the shortcut on the Winlator home screen, there you can define individual settings for each game.
-  - To speed up the installers, try changing the Box86/Box64 preset to Intermediate in Container Settings -\> Advanced Tab.
+VotV Dual Screen is built on [Winlator Ludashi](https://github.com/StevenMXZ/winlator-ludashi) by StevenMXZ, and on everything it builds on:
 
-# Additional Components & Updates
-
-You can find updated components (known as `wcps`) to improve compatibility and performance, as well as new drivers, at the links below:
-
-  - **Winlator Components (FEXCore, Box64/Box86, DXVK, etc.):**
-      - [StevenMXZ's Winlator-Contents Repository](https://github.com/StevenMXZ/Winlator-Contents)
-  - **Adreno GPU Drivers (Turnip):**
-      - [Kimchi's AdrenoToolsDrivers Releases](https://www.google.com/search?q=https://github.com/K11MCH1/AdrenoToolsDrivers/releases)
-
-# Credits and Third-party apps
 
   - **Original Winlator** by [brunodev85](https://github.com/brunodev85/winlator)
   - **Original Winlator Bionic** by [Pipetto-crypto](https://github.com/Pipetto-crypto/winlator)
@@ -75,6 +77,6 @@ You can find updated components (known as `wcps`) to improve compatibility and p
   - **BLDP incremental APK updates**: original implementation by [The412Banner](https://github.com/The412Banner) in Bannerlator, commits [`89960a5`](https://github.com/The412Banner/Bannerlator/commit/89960a5c65343e8b75c00e9755a7b8a3b6abc91f) and [`82399dc`](https://github.com/The412Banner/Bannerlator/commit/82399dc898f089dc9a0d85db32bf960980fd4fa7). Ludashi retains BLDP compatibility alongside its new LDU1 format.
   - **itch.io integration**: credits to [DroidDeck](https://github.com/Droid-Deck/DroidDeck) for API and implementation references: store, library and installation in PR [#1064](https://github.com/Droid-Deck/DroidDeck/pull/1064), commit [`7370145`](https://github.com/Droid-Deck/DroidDeck/commit/7370145f89d77b03badefb6f59c0e74710bf8d10); store browsing in PR [#1473](https://github.com/Droid-Deck/DroidDeck/pull/1473); and version selection and free-game installation in PR [#1503](https://github.com/Droid-Deck/DroidDeck/pull/1503).
 
-# License
+## License
 
-Winlator Ludashi is licensed under the [GNU General Public License v3.0](LICENSE). Third-party licenses and the original Winlator MIT notice are preserved in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
+Like Winlator Ludashi, this project is licensed under the [GNU General Public License v3.0](LICENSE). Third-party licenses and the original Winlator MIT notice are preserved in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
