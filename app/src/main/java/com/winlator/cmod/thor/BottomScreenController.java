@@ -44,6 +44,15 @@ public class BottomScreenController implements DisplayManager.DisplayListener {
         return prefs.getBoolean(PREF_ENABLED, true);
     }
 
+    public static final String PREF_LAYOUT = "thor_bottom_panel_layout";
+
+    /** "votv" (default) = Voices of the Void panel, "trackpad" = generic trackpad + hotkeys. */
+    public static BottomPanel createPanel(Context context) {
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+        if ("trackpad".equals(prefs.getString(PREF_LAYOUT, "votv"))) return new TrackpadHotkeyPanel();
+        return new VotvPanel();
+    }
+
     public void start() {
         if (displayManager == null) return;
         displayManager.registerDisplayListener(this, new Handler(Looper.getMainLooper()));

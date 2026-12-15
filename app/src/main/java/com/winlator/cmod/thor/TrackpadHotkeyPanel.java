@@ -184,7 +184,7 @@ public class TrackpadHotkeyPanel implements BottomPanel {
      * One finger drag moves the mouse, a quick tap left clicks, a two finger tap
      * right clicks, and a two finger vertical drag scrolls.
      */
-    static class TrackpadSurface extends FrameLayout {
+    public static class TrackpadSurface extends FrameLayout {
         private static final long TAP_MS = 180;
         private static final float SCROLL_STEP_PX = 40f;
 
@@ -194,7 +194,7 @@ public class TrackpadHotkeyPanel implements BottomPanel {
         private long downTime;
         private int maxPointers;
 
-        TrackpadSurface(Context ctx, InputBridge input, float sensitivity) {
+        public TrackpadSurface(Context ctx, InputBridge input, float sensitivity) {
             super(ctx);
             this.input = input;
             this.sensitivity = sensitivity;

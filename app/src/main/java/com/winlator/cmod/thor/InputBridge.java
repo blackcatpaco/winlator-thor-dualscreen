@@ -66,4 +66,22 @@ public class InputBridge {
         if (down) xServer.injectKeyPress(key);
         else xServer.injectKeyRelease(key);
     }
+
+    public void tapKey(XKeycode key) {
+        key(key, true);
+        key(key, false);
+    }
+
+    /** Types text as key presses. Covers letters, digits, space and common US-layout symbols. */
+    public void typeText(String text) {
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            Object[] k = KeyMap.forChar(c);
+            if (k == null) continue;
+            boolean shift = (Boolean) k[1];
+            if (shift) key(XKeycode.KEY_SHIFT_L, true);
+            tapKey((XKeycode) k[0]);
+            if (shift) key(XKeycode.KEY_SHIFT_L, false);
+        }
+    }
 }

@@ -1,0 +1,63 @@
+name: Thor dual-screen APK release
+
+# Builds the debug APK on every push to main and publishes it as a GitHub release,
+# so Obtainium can install and update it.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: thor-release
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/node_modules /usr/local/share/boost || true
+          df -h /
+      - name: Build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y glslang-tools ninja-build zstd
+          rustup target add aarch64-linux-android
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.14206865" "cmake;3.22.1" "platforms;android-35" "build-tools;35.0.0" > /dev/null
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug -PthorBuild=${{ github.run_number }} --no-configuration-cache --stacktrace
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk"
+          # The app must not carry anything from the game.
+          if unzip -l "$apk" | grep -iE 'votv|\.pak$|\.ufont$|FSEX300|ShareTechMono|Note_?This'; then
+            echo "Game files found in the APK" >&2; exit 1
+          fi
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="thor-v5.0.${{ github.run_number }}"
+          cp app/build/outputs/apk/debug/app-debug.apk "winlator-thor-${tag}.apk"
+          gh release create "$tag" "winlator-thor-${tag}.apk" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Winlator Thor dual-screen ${tag}" \
+            --notes "Winlator Ludashi with the AYN Thor bottom-screen panel. Build ${{ github.run_number }} from ${GITHUB_SHA::7}. Contains no game files: the panel asks for your own copy of Voices of the Void (https://mrdrnose.itch.io/votv)."

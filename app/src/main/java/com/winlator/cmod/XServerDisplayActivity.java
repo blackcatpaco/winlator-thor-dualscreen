@@ -1604,7 +1604,7 @@ public class XServerDisplayActivity extends AppCompatActivity {
         // AYN Thor: put the trackpad + hotkey panel on the bottom screen, if there is one.
         if (bottomScreenController == null && com.winlator.cmod.thor.BottomScreenController.isEnabled(this)) {
             bottomScreenController = new com.winlator.cmod.thor.BottomScreenController(
-                    this, xServer, new com.winlator.cmod.thor.TrackpadHotkeyPanel());
+                    this, xServer, com.winlator.cmod.thor.BottomScreenController.createPanel(this));
             bottomScreenController.start();
         }
 

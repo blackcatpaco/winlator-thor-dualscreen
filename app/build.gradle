@@ -221,8 +221,9 @@ android {
         // We’re preserving Winlator’s request to keep targetSdkVersion at 28
         targetSdkVersion 28
 
-        versionCode 67
-        versionName "5.0"
+        versionCode project.hasProperty("thorBuild") ? 1000 + Integer.parseInt(project.property("thorBuild").toString()) : 1000
+        // CI passes -PthorBuild=<run number> so each release has its own version for Obtainium.
+        versionName project.hasProperty("thorBuild") ? "5.0-thor." + project.property("thorBuild") : "5.0-thor"
 
         // Signed provenance for the Actions updater; local builds have no CI identity.
         def ciBranch = System.getenv("GITHUB_REF_NAME") ?: ""
@@ -260,6 +261,14 @@ android {
     }
 
     signingConfigs {
+        // Fixed debug key for the Thor builds, so APKs from CI and local builds update each other.
+        // It is a throwaway debug key, not a release identity.
+        thor {
+            storeFile file("thor-debug.keystore")
+            storePassword "android"
+            keyAlias "androiddebugkey"
+            keyPassword "android"
+        }
         upstream {
             storeFile file(System.getenv("LUDASHI_KEYSTORE_PATH") ?: "missing-upstream-signing.p12")
             storeType "PKCS12"
@@ -273,6 +282,7 @@ android {
     buildTypes {
         debug {
             minifyEnabled false
+            signingConfig signingConfigs.thor
         }
         release {
             minifyEnabled false
