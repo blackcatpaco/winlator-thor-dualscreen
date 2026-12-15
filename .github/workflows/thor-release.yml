@@ -1,4 +1,4 @@
-name: Thor dual-screen APK release
+name: VotV Dual Screen release
 
 # Builds the debug APK on every push to main and publishes it as a GitHub release,
 # so Obtainium can install and update it.
@@ -76,8 +76,8 @@ jobs:
         run: |
           set -euo pipefail
           tag="thor-v5.0.${{ github.run_number }}"
-          cp app/build/outputs/apk/debug/app-debug.apk "winlator-thor-${tag}.apk"
-          gh release create "$tag" "winlator-thor-${tag}.apk" \
+          cp app/build/outputs/apk/debug/app-debug.apk "votv-dual-screen-${tag}.apk"
+          gh release create "$tag" "votv-dual-screen-${tag}.apk" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "VotV Thor ${tag}" \
+            --title "VotV Dual Screen ${tag}" \
             --notes "Voices of the Void launcher for the AYN Thor (Winlator Ludashi under the hood) with the bottom-screen panel. Build ${{ github.run_number }} from ${GITHUB_SHA::7}. Contains no game files: the app asks for your own copy of Voices of the Void (https://mrdrnose.itch.io/votv)."
