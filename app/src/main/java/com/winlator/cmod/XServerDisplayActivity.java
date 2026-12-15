@@ -162,6 +162,7 @@ public class XServerDisplayActivity extends AppCompatActivity {
     private XServerRendererView xServerView;
     private InputControlsView inputControlsView;
     private TouchpadView touchpadView;
+    private com.winlator.cmod.thor.BottomScreenController bottomScreenController;
     private XEnvironment environment;
     private DrawerLayout drawerLayout;
     private ContainerManager containerManager;
@@ -1066,6 +1067,10 @@ public class XServerDisplayActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (bottomScreenController != null) {
+            bottomScreenController.stop();
+            bottomScreenController = null;
+        }
         NotificationManagerCompat.from(this).cancel(NOTIFICATION_ID);
         runtimeStatusProbeStopped = true;
         if (runtimeStatusProbeThread != null) runtimeStatusProbeThread.interrupt();
@@ -1595,6 +1600,13 @@ public class XServerDisplayActivity extends AppCompatActivity {
         touchpadView.setFocusableInTouchMode(true);
         rootView.addView(touchpadView);
         touchpadView.requestFocus();
+
+        // AYN Thor: put the trackpad + hotkey panel on the bottom screen, if there is one.
+        if (bottomScreenController == null && com.winlator.cmod.thor.BottomScreenController.isEnabled(this)) {
+            bottomScreenController = new com.winlator.cmod.thor.BottomScreenController(
+                    this, xServer, new com.winlator.cmod.thor.TrackpadHotkeyPanel());
+            bottomScreenController.start();
+        }
 
         inputControlsView = new InputControlsView(this, timeoutHandler, hideControlsRunnable);
         inputControlsView

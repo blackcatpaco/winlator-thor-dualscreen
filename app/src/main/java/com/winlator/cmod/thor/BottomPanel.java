@@ -1,0 +1,18 @@
+package com.winlator.cmod.thor;
+
+import android.content.Context;
+import android.view.View;
+
+import com.winlator.cmod.xserver.XServer;
+
+/**
+ * A panel shown on the AYN Thor's bottom screen (or any secondary display).
+ * Implement this to add a new panel layout; BottomScreenController hosts it.
+ * The bottom screen is 1240x1080 (about 8:7), so lay panels out for that shape.
+ */
+public interface BottomPanel {
+    View createView(Context context, XServer xServer);
+
+    /** Called when the panel is removed, e.g. the game closes or the display goes away. */
+    default void onDetach() {}
+}
