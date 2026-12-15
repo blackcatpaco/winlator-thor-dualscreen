@@ -50,6 +50,19 @@ final class VotvReport {
 
     /** Scans the end of VotV.log for Unreal's fatal error line. */
     static String fatalLine(Container c) {
+        // Shipping builds write no VotV.log; the crash folder's context has the error message.
+        File crash = newestCrash(c, 0);
+        if (crash != null) {
+            File ctx = new File(crash, "CrashContext.runtime-xml");
+            try {
+                String x = new String(java.nio.file.Files.readAllBytes(ctx.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+                int a = x.indexOf("<ErrorMessage>"), b = x.indexOf("</ErrorMessage>");
+                if (a >= 0 && b > a) {
+                    String m = x.substring(a + 14, b).trim();
+                    if (!m.isEmpty()) return m.length() > 300 ? m.substring(0, 300) : m;
+                }
+            } catch (IOException ignored) {}
+        }
         File log = new File(savedDir(c), "Logs/VotV.log");
         if (!log.isFile()) return null;
         try (java.io.RandomAccessFile f = new java.io.RandomAccessFile(log, "r")) {
@@ -95,6 +108,8 @@ final class VotvReport {
             info.append("env: ").append(c.getEnvVars()).append('\n');
             String fatal = fatalLine(c);
             if (fatal != null) info.append("fatal: ").append(fatal).append('\n');
+            String saveFix = game.prefs.getString(VotvGame.PREF_SAVE_FIX, null);
+            if (saveFix != null) info.append("save fix: ").append(saveFix).append('\n');
             z.putNextEntry(new ZipEntry("launcher-settings.txt"));
             z.write(info.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
             z.closeEntry();
@@ -103,10 +118,24 @@ final class VotvReport {
             addTree(z, new File(saved, "Config"), "Config", 4L << 20);
             File crash = newestCrash(c, 0);
             if (crash != null) addTree(z, crash, "Crashes/" + crash.getName(), 64L << 20);
+            long since = game.prefs.getLong(VotvGame.PREF_LAST_LAUNCH, 0);
+            // Winlator's process log (Wine stderr, DXVK, exceptions) from the last run.
+            File[] logs = new File(com.winlator.cmod.SettingsFragment.DEFAULT_WINLATOR_PATH, "logs").listFiles();
+            if (logs != null) for (File f : logs) {
+                if (f.isFile() && f.lastModified() >= since) addTail(z, f, "Winlator/" + f.getName(), 24L << 20);
+            }
             File dir = game.gameDir();
             if (dir != null) {
                 File ue4ss = new File(dir, "VotV/Binaries/Win64/ue4ss/UE4SS.log");
                 if (ue4ss.isFile()) addTree(z, ue4ss, "UE4SS.log", 16L << 20);
+                File win64 = new File(dir, "VotV/Binaries/Win64");
+                File[] gfx = win64.listFiles((d, n) -> n.endsWith(".log"));
+                if (gfx != null) for (File f : gfx) addTail(z, f, "Graphics/" + f.getName(), 8L << 20);
+                File link = new File(win64, "ue4ss/Mods/ThorLink/link");
+                for (String n : new String[]{"state.json", "dump.txt"}) {
+                    File f = new File(link, n);
+                    if (f.isFile()) addTree(z, f, "ThorLink/" + n, 8L << 20);
+                }
                 File proxy = new File(dir, "VotV/Binaries/Win64/dwmapi.dll");
                 info.setLength(0);
                 info.append("game link (UE4SS dwmapi.dll) installed: ").append(proxy.isFile()).append('\n');
@@ -116,6 +145,19 @@ final class VotvReport {
             }
         }
         return zip;
+    }
+
+    /** Adds a file, keeping only its last {@code max} bytes when it's bigger. */
+    private static void addTail(ZipOutputStream z, File src, String name, long max) throws IOException {
+        long len = src.length();
+        z.putNextEntry(new ZipEntry(name));
+        try (java.io.RandomAccessFile f = new java.io.RandomAccessFile(src, "r")) {
+            f.seek(Math.max(0, len - max));
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = f.read(buf)) > 0) z.write(buf, 0, n);
+        }
+        z.closeEntry();
     }
 
     private static void addTree(ZipOutputStream z, File src, String name, long maxFile) throws IOException {
