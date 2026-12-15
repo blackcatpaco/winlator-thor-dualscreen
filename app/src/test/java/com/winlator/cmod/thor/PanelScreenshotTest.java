@@ -48,6 +48,13 @@ public class PanelScreenshotTest {
         }
         VotvPanel panel = new VotvPanel();
         View root = panel.createView(ctx, null);
+        ShadowLooper.idleMainLooper();
+        shot(root, new File(out, "standby.png"));
+        Field sf = VotvPanel.class.getDeclaredField("standby");
+        sf.setAccessible(true);
+        Method ready = VotvStandby.class.getDeclaredMethod("ready");
+        ready.setAccessible(true);
+        ready.invoke(sf.get(panel));
         Method showTab = VotvPanel.class.getDeclaredMethod("showTab", int.class);
         showTab.setAccessible(true);
         String[] names = {"0-download", "1-coords", "2-map", "3-base", "4-kit", "5-game"};
