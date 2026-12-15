@@ -22,6 +22,8 @@ final class VotvNixie {
 
     static final int GLOW = Color.parseColor("#ff6a10");
     static final int CORE = Color.parseColor("#ffd9a8");
+    /** Tube width in design px; the colon uses it to line up with the digits. */
+    static final float TUBE_W = 44;
 
     /** One tube, IN-14 style: tall clear glass, domed top with a sealed tip, wire cage inside. */
     static final class Tube extends View {
@@ -210,15 +212,20 @@ final class VotvNixie {
 
         @Override protected void onDraw(Canvas c) {
             float w = getWidth(), h = getHeight();
-            float r = Math.min(w * 0.28f, t.px(5));
-            for (float fy : new float[]{0.36f, 0.62f}) {
-                float y = h * fy * 0.9f;
+            // Line the dots up with the digits: same geometry as Tube, at the digit's thirds.
+            float tw = t.px(TUBE_W);
+            float cageTop = h * 0.07f + tw * 0.56f, cageBottom = h - t.px(12) - h * 0.06f;
+            float base = cageBottom - (cageBottom - cageTop) * 0.10f;
+            float digitH = (cageBottom - cageTop) * 0.92f * 0.70f;   // NixieOne cap height
+            float r = Math.min(w * 0.18f, t.px(2.6f));
+            for (float fy : new float[]{0.32f, 0.72f}) {
+                float y = base - digitH * (1 - fy);
                 p.setStyle(Paint.Style.FILL);
                 p.setColor(Color.argb(60, 160, 140, 120));
                 c.drawCircle(w / 2, y, r * 1.7f, p);   // tiny glass bulb
                 p.setColor(bright ? GLOW : Color.parseColor("#b04c18"));
-                p.setMaskFilter(new BlurMaskFilter(t.px(6), BlurMaskFilter.Blur.NORMAL));
-                c.drawCircle(w / 2, y, r * 1.3f, p);
+                p.setMaskFilter(new BlurMaskFilter(t.px(4), BlurMaskFilter.Blur.NORMAL));
+                c.drawCircle(w / 2, y, r * 1.5f, p);
                 p.setMaskFilter(null);
                 p.setColor(bright ? CORE : Color.parseColor("#e0a070"));
                 c.drawCircle(w / 2, y, r * 0.7f, p);

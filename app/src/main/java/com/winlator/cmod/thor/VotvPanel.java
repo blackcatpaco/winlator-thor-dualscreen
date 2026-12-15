@@ -234,7 +234,7 @@ public class VotvPanel implements BottomPanel {
         VotvNixie.Colon colon = new VotvNixie.Colon(ctx, t);
         for (int i = 0; i < 4; i++) {
             tubes[i] = new VotvNixie.Tube(ctx, t);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(t.px(44), t.px(98));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(t.px(VotvNixie.TUBE_W), t.px(98));
             lp.setMargins(t.px(2), 0, t.px(2), 0);
             if (i == 2) c.addView(colon, new LinearLayout.LayoutParams(t.px(16), t.px(98)));
             c.addView(tubes[i], lp);
