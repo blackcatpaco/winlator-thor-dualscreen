@@ -58,8 +58,11 @@ public class VotvPanel implements BottomPanel {
     private GameLink link;
     private JSONObject live;
     private final List<GameLink.Listener> pageListeners = new ArrayList<>();
+    private VotvStandby standby;
+    private XServer xServer;
     private final GameLink.Listener linkListener = s -> {
         live = s;
+        if (standby != null) standby.onLive(s);
         updateLinkLamp();
         updateClock();
         for (GameLink.Listener l : new ArrayList<>(pageListeners)) l.onState(s);
@@ -71,6 +74,7 @@ public class VotvPanel implements BottomPanel {
     public View createView(Context context, XServer xServer) {
         ctx = context;
         prefs = PreferenceManager.getDefaultSharedPreferences(context);
+        this.xServer = xServer;
         bridge = new InputBridge(xServer);
         host = new FrameLayout(ctx);
         if (ThorLink.isEnabled(ctx)) {
@@ -80,7 +84,13 @@ public class VotvPanel implements BottomPanel {
                 link.start();
             }
         }
+        // Standby screen until the game is up, so the controls don't show over a loading game.
+        standby = new VotvStandby(ctx, new VotvTheme(ctx, true), xServer, link != null, () -> {
+            View v = standby.view();
+            if (v.getParent() != null) host.removeView(v);
+        });
         build();
+        standby.start();
         if (link != null) link.addListener(linkListener);
         return host;
     }
@@ -133,6 +143,11 @@ public class VotvPanel implements BottomPanel {
 
         showTab(Math.max(0, Math.min(TABS.length - 1, prefs.getInt(PREF_TAB, 0))));
         host.addView(root);
+        if (standby != null && !standby.isDone()) {
+            View v = standby.view();
+            if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
+            host.addView(v);
+        }
     }
 
     private Runnable quitAction;
@@ -147,6 +162,7 @@ public class VotvPanel implements BottomPanel {
 
     @Override
     public void onDetach() {
+        if (standby != null) standby.stop();
         if (clockTick != null) main.removeCallbacks(clockTick);
         if (ctl != null) ctl.release();
         if (link != null) {

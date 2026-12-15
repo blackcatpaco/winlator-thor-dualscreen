@@ -53,19 +53,29 @@ public class VotvLauncherActivity extends AppCompatActivity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.HORIZONTAL);
-        root.setBackgroundColor(VotvTheme.BG);
-        root.setPadding(t.px(40), t.px(36), t.px(40), t.px(36));
+        // Same machinery as the bottom screen: tread-plate chassis, bolted plates, CRT readouts.
+        root.setBackground(t.chassis());
+        root.setPadding(t.px(VotvTheme.SAFE_INSET + 6), t.px(VotvTheme.SAFE_INSET), t.px(VotvTheme.SAFE_INSET + 6), t.px(VotvTheme.SAFE_INSET));
 
         LinearLayout brand = new LinearLayout(this);
         brand.setOrientation(LinearLayout.VERTICAL);
-        TextView title = t.text("VOICES\nOF THE\nVOID", 96, VotvTheme.GREEN, true);
+        brand.setBackground(t.panel());
+        brand.setPadding(t.px(30), t.px(30), t.px(30), t.px(30));
+        TextView title = t.text("VOICES\nOF THE\nVOID", 92, VotvTheme.GREEN, true);
         title.setLineSpacing(0, 0.9f);
-        brand.addView(title);
-        TextView sub = t.text("AYN THOR EDITION", 28, VotvTheme.AMBER, false);
-        sub.setLetterSpacing(0.2f);
+        title.setBackground(t.screen());
+        title.setPadding(t.px(26), t.px(18), t.px(26), t.px(22));
+        brand.addView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        View stripe = new View(this);
+        stripe.setBackground(t.hazard());
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, t.px(14));
+        hlp.topMargin = t.px(20);
+        brand.addView(stripe, hlp);
+        LinearLayout subRow = new LinearLayout(this);
+        subRow.addView(t.tape("DUAL SCREEN  ·  AYN THOR"));
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        slp.topMargin = t.px(18);
-        brand.addView(sub, slp);
+        slp.topMargin = t.px(20);
+        brand.addView(subRow, slp);
         brand.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
         TextView credit = t.text("Voices of the Void is made by MrDrNose / EternityDev.\nThis launcher contains no game files.", 20, VotvTheme.DIM, false);
         brand.addView(credit);
@@ -73,11 +83,11 @@ public class VotvLauncherActivity extends AppCompatActivity {
         LinearLayout.LayoutParams sup = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, t.px(76));
         sup.topMargin = t.px(16);
         brand.addView(support, sup);
-        root.addView(brand, new LinearLayout.LayoutParams(t.px(560), ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addView(brand, new LinearLayout.LayoutParams(t.px(580), ViewGroup.LayoutParams.MATCH_PARENT));
 
         stage = new FrameLayout(this);
         LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
-        stlp.leftMargin = t.px(40);
+        stlp.leftMargin = t.px(26);
         root.addView(stage, stlp);
         setContentView(root);
         hideSystemBars();
@@ -111,7 +121,13 @@ public class VotvLauncherActivity extends AppCompatActivity {
         p.setBackground(t.panel());
         p.setPadding(t.px(36), t.px(32), t.px(36), t.px(32));
         LinearLayout tr = new LinearLayout(this);
+        tr.setGravity(Gravity.CENTER_VERTICAL);
         tr.addView(t.tape(tape));
+        View stripe = new View(this);
+        stripe.setBackground(t.hazard());
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(0, t.px(12), 1);
+        slp.leftMargin = t.px(18);
+        tr.addView(stripe, slp);
         p.addView(tr);
         stage.addView(p, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         return p;
@@ -173,17 +189,23 @@ public class VotvLauncherActivity extends AppCompatActivity {
     private void showHome() {
         LinearLayout p = screen("READY");
         gap(p, 18);
-        p.addView(t.text(game.versionLabel(), 44, VotvTheme.GREEN, true));
-        p.addView(t.text(game.gameDir().getAbsolutePath(), 20, VotvTheme.DIM, false));
-        gap(p, 18);
+        LinearLayout readout = new LinearLayout(this);
+        readout.setOrientation(LinearLayout.VERTICAL);
+        readout.setBackground(t.screen());
+        readout.setPadding(t.px(24), t.px(16), t.px(24), t.px(18));
+        readout.addView(t.text(game.versionLabel(), 44, VotvTheme.GREEN, true));
+        readout.addView(t.text(game.gameDir().getAbsolutePath(), 20, VotvTheme.DIM, true));
+        gap(readout, 10);
+        readout.addView(t.text(summary(), 24, VotvTheme.AMBER, true));
+        p.addView(readout);
         LinearLayout banner = new LinearLayout(this);
         banner.setOrientation(LinearLayout.VERTICAL);
         crashBanner(banner);
-        p.addView(t.text(summary(), 24, VotvTheme.TEXT, false));
         p.addView(banner);
         p.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
         TextView play = button("PLAY", 72, v -> play());
         play.setTextColor(VotvTheme.AMBER);
+        play.setSelected(true);   // lit lamp strip, like a latched key on the bottom screen
         p.addView(play, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, t.px(220)));
         gap(p, 18);
         LinearLayout row = row();
@@ -256,9 +278,11 @@ public class VotvLauncherActivity extends AppCompatActivity {
         LinearLayout labels = new LinearLayout(this);
         labels.setOrientation(LinearLayout.VERTICAL);
         labels.addView(t.text(name, 30, VotvTheme.TEXT, false));
-        labels.addView(t.text(help, 18, VotvTheme.DIM, false));
+        labels.addView(t.text(help, 20, VotvTheme.DIM, false));
         r.addView(labels, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, t.px(96));
+        r.setPadding(t.px(18), t.px(8), t.px(8), t.px(8));
+        r.setBackground(t.inset());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, t.px(104));
         lp.bottomMargin = t.px(10);
         list.addView(r, lp);
         return r;
@@ -482,7 +506,7 @@ public class VotvLauncherActivity extends AppCompatActivity {
         row.addView(v, lp);
     }
 
-    private void gap(LinearLayout p, int h) {
+    private void gap(ViewGroup p, int h) {
         p.addView(new View(this), new LinearLayout.LayoutParams(1, t.px(h)));
     }
 }
