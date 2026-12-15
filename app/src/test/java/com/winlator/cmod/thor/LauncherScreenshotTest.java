@@ -53,6 +53,13 @@ public class LauncherScreenshotTest {
             ShadowLooper.idleMainLooper();
             shot(root, new File(out, s[1] + ".png"));
         }
+        // Settings with Vulkan picked: the DirectX 11-only rows grey out.
+        androidx.preference.PreferenceManager.getDefaultSharedPreferences(ctx).edit().putInt(VotvGame.S_API, 2).commit();
+        Method m = VotvLauncherActivity.class.getDeclaredMethod("showSettings");
+        m.setAccessible(true);
+        m.invoke(a);
+        ShadowLooper.idleMainLooper();
+        shot(root, new File(out, "launcher-4-settings-vulkan.png"));
     }
 
     private static void shot(View root, File f) throws Exception {

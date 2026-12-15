@@ -63,23 +63,25 @@ public class VotvLauncherActivity extends AppCompatActivity {
         brand.setPadding(t.px(30), t.px(30), t.px(30), t.px(30));
         TextView title = t.text("VOICES\nOF THE\nVOID", 92, VotvTheme.GREEN, true);
         title.setLineSpacing(0, 0.9f);
-        title.setBackground(t.screen());
-        title.setPadding(t.px(26), t.px(18), t.px(26), t.px(22));
-        brand.addView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        // "DS" badge on the VOID line, in amber like the panel's lit readouts
+        FrameLayout titleScreen = new FrameLayout(this);
+        titleScreen.setBackground(t.screen());
+        titleScreen.setPadding(t.px(26), t.px(18), t.px(26), t.px(22));
+        titleScreen.addView(title);
+        TextView ds = t.text("DS", 92, VotvTheme.AMBER, true);
+        ds.setShadowLayer(t.px(12), 0, 0, VotvTheme.AMBER);
+        titleScreen.addView(ds, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.END));
+        brand.addView(titleScreen, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         View stripe = new View(this);
         stripe.setBackground(t.hazard());
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, t.px(14));
         hlp.topMargin = t.px(20);
         brand.addView(stripe, hlp);
-        LinearLayout subRow = new LinearLayout(this);
-        subRow.addView(t.tape("DUAL SCREEN  ·  AYN THOR"));
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        slp.topMargin = t.px(20);
-        brand.addView(subRow, slp);
         brand.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
         TextView credit = t.text("Voices of the Void is made by MrDrNose / EternityDev.\nThis launcher contains no game files.", 20, VotvTheme.DIM, false);
         brand.addView(credit);
-        TextView support = button("SUPPORT THE CREATOR", 22, v -> openCreator());
+        TextView support = button("SUPPORT MRDRNOSE", 22, v -> open(PATREON_URL));
         LinearLayout.LayoutParams sup = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, t.px(76));
         sup.topMargin = t.px(16);
         brand.addView(support, sup);
@@ -239,14 +241,15 @@ public class VotvLauncherActivity extends AppCompatActivity {
         p.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
         cycle(list, "Resolution", "Lower is faster. The Thor's top screen is 1920x1080.", VotvGame.S_RES, VotvGame.RES, 1);
-        cycle(list, "Frame cap", "A cap keeps the device cooler and frame pacing even.", VotvGame.S_FPS, VotvGame.FPS, 0);
+        dx11Rows.clear();
+        dx11Rows.add(cycle(list, "Frame cap", "A cap keeps the device cooler and frame pacing even. DirectX 11 only.", VotvGame.S_FPS, VotvGame.FPS, 0));
         cycle(list, "Graphics API", "DirectX 11 is the safe choice. Vulkan can be faster, test it.", VotvGame.S_API, VotvGame.API, 0);
-        cycle(list, "Shader stutter fix", "Compiles shaders in the background (DXVK async).", VotvGame.S_ASYNC, VotvGame.ONOFF, 1);
-        cycle(list, "Renderer", "Lite uses the game's mobile renderer: much faster, simpler lighting. DirectX 11 only.", VotvGame.S_RENDER, VotvGame.RENDER, 0);
+        dx11Rows.add(cycle(list, "Renderer", "Lite uses the game's mobile renderer: much faster, simpler lighting. DirectX 11 only.", VotvGame.S_RENDER, VotvGame.RENDER, 0));
         cycle(list, "Auto-fix crashes", "After a crash, the next PLAY tries a safer setting.", VotvGame.S_AUTOFIX, VotvGame.ONOFF, 1);
         cycle(list, "Diagnostic log", "Records Wine and graphics errors for crash reports. Turn off once the game is stable.", VotvGame.S_DIAG, VotvGame.ONOFF, 1);
         cycle(list, "CPU translation", "Fast gives more FPS, Stable fixes crashes.", VotvGame.S_CPU, VotvGame.CPU, 1);
-        cycle(list, "Performance overlay", "Shows FPS on the top screen.", VotvGame.S_HUD, VotvGame.HUD, 0);
+        dx11Rows.add(cycle(list, "Performance overlay", "Shows FPS on the top screen. DirectX 11 only.", VotvGame.S_HUD, VotvGame.HUD, 0));
+        updateDx11Rows();
         driverRow(list);
         LinearLayout panelRow = settingRow(list, "Bottom screen panel", "Knobs, map and controls on the Thor's second screen.");
         TextView pv = button(game.prefs.getBoolean(BottomScreenController.PREF_ENABLED, true) ? "On" : "Off", 26, null);
@@ -288,15 +291,28 @@ public class VotvLauncherActivity extends AppCompatActivity {
         return r;
     }
 
-    private void cycle(LinearLayout list, String name, String help, String key, String[] values, int def) {
+    /** Settings rows that only do something with DirectX 11; greyed out for Vulkan and DirectX 12. */
+    private final List<LinearLayout> dx11Rows = new java.util.ArrayList<>();
+
+    private void updateDx11Rows() {
+        boolean dx11 = game.get(VotvGame.S_API, 0) == 0;
+        for (LinearLayout r : dx11Rows) {
+            r.setAlpha(dx11 ? 1f : 0.35f);
+            for (int i = 0; i < r.getChildCount(); i++) r.getChildAt(i).setEnabled(dx11);
+        }
+    }
+
+    private LinearLayout cycle(LinearLayout list, String name, String help, String key, String[] values, int def) {
         LinearLayout r = settingRow(list, name, help);
         TextView b = button(values[Math.min(values.length - 1, game.get(key, def))], 26, null);
         b.setOnClickListener(v -> {
             int n = (game.get(key, def) + 1) % values.length;
             game.set(key, n);
             b.setText(values[n]);
+            if (key.equals(VotvGame.S_API)) updateDx11Rows();
         });
         r.addView(b, new LinearLayout.LayoutParams(t.px(320), ViewGroup.LayoutParams.MATCH_PARENT));
+        return r;
     }
 
     private void driverRow(LinearLayout list) {
@@ -382,11 +398,16 @@ public class VotvLauncherActivity extends AppCompatActivity {
         }, "ThorLinkSync").start();
     }
 
-    private void openCreator() {
+    /** The creator's Patreon, for the support button. The game itself comes from itch.io. */
+    static final String PATREON_URL = "https://www.patreon.com/cw/eternitydev";
+
+    private void openCreator() { open(VotvArt.CREATOR_URL); }
+
+    private void open(String url) {
         try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(VotvArt.CREATOR_URL)));
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
         } catch (Exception e) {
-            Toast.makeText(this, VotvArt.CREATOR_URL, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, url, Toast.LENGTH_LONG).show();
         }
     }
 
