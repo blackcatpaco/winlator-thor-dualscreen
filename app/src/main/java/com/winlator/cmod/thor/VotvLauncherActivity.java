@@ -63,19 +63,21 @@ public class VotvLauncherActivity extends AppCompatActivity {
         brand.setPadding(t.px(30), t.px(30), t.px(30), t.px(30));
         TextView title = t.text("VOICES\nOF THE\nVOID", 92, VotvTheme.GREEN, true);
         title.setLineSpacing(0, 0.9f);
-        title.setBackground(t.screen());
-        title.setPadding(t.px(26), t.px(18), t.px(26), t.px(22));
-        brand.addView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        // "DS" badge on the VOID line, in amber like the panel's lit readouts
+        FrameLayout titleScreen = new FrameLayout(this);
+        titleScreen.setBackground(t.screen());
+        titleScreen.setPadding(t.px(26), t.px(18), t.px(26), t.px(22));
+        titleScreen.addView(title);
+        TextView ds = t.text("DS", 92, VotvTheme.AMBER, true);
+        ds.setShadowLayer(t.px(12), 0, 0, VotvTheme.AMBER);
+        titleScreen.addView(ds, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.END));
+        brand.addView(titleScreen, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         View stripe = new View(this);
         stripe.setBackground(t.hazard());
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, t.px(14));
         hlp.topMargin = t.px(20);
         brand.addView(stripe, hlp);
-        LinearLayout subRow = new LinearLayout(this);
-        subRow.addView(t.tape("DUAL SCREEN"));
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        slp.topMargin = t.px(20);
-        brand.addView(subRow, slp);
         brand.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
         TextView credit = t.text("Voices of the Void is made by MrDrNose / EternityDev.\nThis launcher contains no game files.", 20, VotvTheme.DIM, false);
         brand.addView(credit);
