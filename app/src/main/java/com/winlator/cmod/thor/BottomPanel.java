@@ -15,4 +15,7 @@ public interface BottomPanel {
 
     /** Called when the panel is removed, e.g. the game closes or the display goes away. */
     default void onDetach() {}
+
+    /** Gives the panel a way to close the game (and return to the launcher). */
+    default void setQuitAction(Runnable quit) {}
 }

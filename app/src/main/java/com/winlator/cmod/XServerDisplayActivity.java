@@ -163,6 +163,8 @@ public class XServerDisplayActivity extends AppCompatActivity {
     private InputControlsView inputControlsView;
     private TouchpadView touchpadView;
     private com.winlator.cmod.thor.BottomScreenController bottomScreenController;
+    /** Launched from the Voices of the Void launcher: no Winlator menus, back asks to quit. */
+    private boolean votvMode;
     private XEnvironment environment;
     private DrawerLayout drawerLayout;
     private ContainerManager containerManager;
@@ -427,6 +429,7 @@ public class XServerDisplayActivity extends AppCompatActivity {
 
         String screenSize = Container.DEFAULT_SCREEN_SIZE;
         containerManager = new ContainerManager(this);
+        votvMode = getIntent().getBooleanExtra(com.winlator.cmod.thor.VotvGame.EXTRA_VOTV_MODE, false);
         container = containerManager.getContainerById(getIntent().getIntExtra("container_id", 0));
 
         String shortcutPath = getIntent().getStringExtra("shortcut_path");
@@ -974,6 +977,20 @@ public class XServerDisplayActivity extends AppCompatActivity {
 
     public void exitSteamLaunchFailure() { exit(); }
 
+    /** Closes the game and goes back to the launcher (used by the bottom panel). */
+    public void quitGame() {
+        runOnUiThread(this::exit);
+    }
+
+    private void confirmQuitGame() {
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Quit Voices of the Void?")
+                .setMessage("Unsaved progress will be lost. Save in-game first.")
+                .setPositiveButton("Quit", (d, w) -> exit())
+                .setNegativeButton("Keep playing", null)
+                .show();
+    }
+
     private void exit() {
         if (!exiting.compareAndSet(false, true)) return;
         saveSidebarGraphicsState();
@@ -1104,6 +1121,10 @@ public class XServerDisplayActivity extends AppCompatActivity {
 
     @Override
     public void onBackPressed() {
+        if (votvMode) {
+            confirmQuitGame();
+            return;
+        }
         if (environment != null) {
             if (!drawerLayout.isDrawerOpen(GravityCompat.START)) {
                 drawerLayout.openDrawer(GravityCompat.START);
@@ -1585,6 +1606,7 @@ public class XServerDisplayActivity extends AppCompatActivity {
         touchpadView.setSensitivity(globalCursorSpeed);
         touchpadView.setMouseEnabled(!isMouseDisabled);
         touchpadView.setFourFingersTapCallback(() -> {
+            if (votvMode) return;
             if (!drawerLayout.isDrawerOpen(GravityCompat.START))
                 drawerLayout.openDrawer(GravityCompat.START);
         });

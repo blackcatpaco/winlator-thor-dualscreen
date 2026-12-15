@@ -53,7 +53,16 @@ jobs:
           CARGO_BUILD_JOBS: '2'
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug -PthorBuild=${{ github.run_number }} --no-configuration-cache --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" --stacktrace
+          # Maven Central sometimes answers 429 (rate limit). Retry only for download failures.
+          for attempt in 1 2 3 4; do
+            if ./gradlew assembleDebug -PthorBuild=${{ github.run_number }} --no-configuration-cache --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" 2>&1 | tee build.log; test ${PIPESTATUS[0]} -eq 0; then
+              break
+            fi
+            if [ "$attempt" = 4 ] || ! grep -qE 'status code 429|Could not resolve|Could not GET|Read timed out' build.log; then
+              exit 1
+            fi
+            echo "Dependency download failed, retrying in $((attempt * 90))s"; sleep $((attempt * 90))
+          done
           apk=app/build/outputs/apk/debug/app-debug.apk
           test -s "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk"
@@ -70,5 +79,5 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk "winlator-thor-${tag}.apk"
           gh release create "$tag" "winlator-thor-${tag}.apk" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Winlator Thor dual-screen ${tag}" \
-            --notes "Winlator Ludashi with the AYN Thor bottom-screen panel. Build ${{ github.run_number }} from ${GITHUB_SHA::7}. Contains no game files: the panel asks for your own copy of Voices of the Void (https://mrdrnose.itch.io/votv)."
+            --title "VotV Thor ${tag}" \
+            --notes "Voices of the Void launcher for the AYN Thor (Winlator Ludashi under the hood) with the bottom-screen panel. Build ${{ github.run_number }} from ${GITHUB_SHA::7}. Contains no game files: the app asks for your own copy of Voices of the Void (https://mrdrnose.itch.io/votv)."

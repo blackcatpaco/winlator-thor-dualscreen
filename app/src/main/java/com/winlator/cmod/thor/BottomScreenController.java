@@ -37,6 +37,10 @@ public class BottomScreenController implements DisplayManager.DisplayListener {
         this.xServer = xServer;
         this.panel = panel;
         this.displayManager = (DisplayManager) activity.getSystemService(Context.DISPLAY_SERVICE);
+        if (activity instanceof com.winlator.cmod.XServerDisplayActivity) {
+            com.winlator.cmod.XServerDisplayActivity xs = (com.winlator.cmod.XServerDisplayActivity) activity;
+            panel.setQuitAction(xs::quitGame);
+        }
     }
 
     public static boolean isEnabled(Context context) {

@@ -30,9 +30,8 @@ import java.util.Locale;
  * Design: /second-screen/DESIGN.md in the project files.
  */
 public class VotvPanel implements BottomPanel {
-    private static final String[] TABS = {"DOWNLOAD", "COORDS", "MAP", "BASE", "KIT", "SETUP"};
+    private static final String[] TABS = {"DOWNLOAD", "COORDS", "MAP", "BASE", "KIT", "GAME"};
     private static final int SETUP_TAB = 5;
-    private static final String PREF_SKIP_ART = "thor_votv_skip_art";
     private static final String PREF_NOTES = "thor_votv_notes";
     private static final String PREF_JOBS = "thor_votv_jobs";
     private static final String PREF_TAB = "thor_votv_tab";
@@ -88,10 +87,14 @@ public class VotvPanel implements BottomPanel {
         content.setPadding(t.px(22), t.px(22), t.px(22), t.px(22));
         root.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
-        boolean firstRun = !t.art.isReady() && !prefs.getBoolean(PREF_SKIP_ART, false);
-        showTab(firstRun ? SETUP_TAB : Math.max(0, Math.min(TABS.length - 1, prefs.getInt(PREF_TAB, 0))));
+        showTab(Math.max(0, Math.min(TABS.length - 1, prefs.getInt(PREF_TAB, 0))));
         host.addView(root);
     }
+
+    private Runnable quitAction;
+
+    @Override
+    public void setQuitAction(Runnable quit) { this.quitAction = quit; }
 
     @Override
     public void onDetach() {
@@ -648,63 +651,59 @@ public class VotvPanel implements BottomPanel {
         return page;
     }
 
-    // ---------------------------------------------------------------- SETUP (game files)
+    // ---------------------------------------------------------------- GAME (session + credits)
+    private boolean quitArmed;
+
     private View setupPage() {
         int g = t.px(18);
         LinearLayout page = panel(col(g));
-        add(page, tapeRow("YOUR GAME FILES"), 0);
+        add(page, tapeRow("SESSION"), 0);
         boolean ready = t.art.isReady();
         TextView about = t.text(
-                "This panel borrows its knob plates, map and fonts from your own copy of Voices of the Void.\n"
-              + "Nothing from the game ships with this app.\n\n"
-              + "Voices of the Void is made by MrDrNose / EternityDev. Get it, and support the creator, at:\n"
-              + VotvArt.CREATOR_URL + "\n\n"
-              + "Then put the game somewhere this app can see it (for example your Download folder or a Winlator drive) and tap FIND MY GAME FILES.",
+                "Voices of the Void is made by MrDrNose / EternityDev.\n"
+              + "Support the creator at " + VotvArt.CREATOR_URL + "\n\n"
+              + (ready ? "Panel art is read from your own copy of the game. Nothing from the game ships with this app."
+                       : "Plain look: the panel couldn't read art from your game files. Use READ ART AGAIN to retry."),
                 24, VotvTheme.TEXT, false);
         about.setLineSpacing(t.px(4), 1f);
         add(page, about, 0);
-        TextView status = hint(ready ? "Game art loaded." : "Not set up yet. Using the plain look.");
+        TextView status = hint("Settings for resolution, frame cap and graphics live in the launcher.");
         add(page, status, 0);
         add(page, new View(ctx), 1);
         LinearLayout buttons = row(g);
-        add(page, buttons, 0).getLayoutParams().height = t.px(96);
-        add(buttons, ctl.action("GET THE GAME", 24, () -> {
-            try {
-                android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW,
-                        android.net.Uri.parse(VotvArt.CREATOR_URL));
-                i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-                ctx.startActivity(i);
-            } catch (Exception e) {
-                status.setText("Open " + VotvArt.CREATOR_URL + " in your browser.");
-            }
-        }), 1);
-        add(buttons, ctl.action(ready ? "READ AGAIN" : "FIND MY GAME FILES", 24, () -> {
-            status.setText("Looking for " + VotvArtCore.PAK_NAME + " ...");
-            new Thread(() -> {
-                java.io.File pak = VotvArt.findPak(ctx);
-                String msg;
-                if (pak == null) {
-                    msg = "Couldn't find " + VotvArtCore.PAK_NAME + ". Make sure the game is unpacked in shared storage and the app has file access.";
-                } else {
-                    main.post(() -> status.setText("Reading " + pak.getAbsolutePath()));
-                    msg = t.art.extractFrom(pak);
-                }
-                final String m = msg;
-                main.post(() -> {
-                    status.setText(m);
-                    if (t.art.isReady()) main.postDelayed(this::build, 1200);
-                });
-            }, "VotvArt").start();
-        }), 1);
-        add(buttons, ctl.action(ready ? "FORGET ART" : "PLAIN LOOK", 24, () -> {
-            if (t.art.isReady()) {
-                t.art.forget();
-                build();
+        add(page, buttons, 0).getLayoutParams().height = t.px(110);
+        if (!ready) {
+            add(buttons, ctl.action("READ ART AGAIN", 24, () -> {
+                status.setText("Looking for " + VotvArtCore.PAK_NAME + " ...");
+                new Thread(() -> {
+                    java.io.File pak = VotvGame.findPakForArt(ctx);
+                    String msg = pak == null ? "Couldn't find " + VotvArtCore.PAK_NAME + "." : t.art.extractFrom(pak);
+                    main.post(() -> {
+                        status.setText(msg);
+                        if (t.art.isReady()) main.postDelayed(this::build, 1200);
+                    });
+                }, "VotvArt").start();
+            }), 1);
+        }
+        TextView[] quitLabel = new TextView[1];
+        View quit = ctl.action("QUIT GAME", 26, () -> {
+            if (quitAction == null) return;
+            if (quitArmed) {
+                quitArmed = false;
+                status.setText("Saving and closing...");
+                quitAction.run();
             } else {
-                prefs.edit().putBoolean(PREF_SKIP_ART, true).apply();
-                showTab(0);
+                quitArmed = true;
+                status.setText("Tap QUIT GAME again within 3 seconds to close the game. Save in-game first!");
+                main.postDelayed(() -> {
+                    if (quitArmed) {
+                        quitArmed = false;
+                        status.setText("Quit cancelled.");
+                    }
+                }, 3000);
             }
-        }), 1);
+        });
+        add(buttons, quit, 1);
         return page;
     }
 
