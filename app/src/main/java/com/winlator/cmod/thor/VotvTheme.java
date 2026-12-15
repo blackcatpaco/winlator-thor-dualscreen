@@ -169,6 +169,32 @@ final class VotvTheme {
         return new HazardDrawable();
     }
 
+    /** A recessed strip set into a plate, held by two screws: one settings row. */
+    Drawable inset() {
+        return new InsetDrawable();
+    }
+
+    private class InsetDrawable extends Simple {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        @Override public void draw(Canvas c) {
+            RectF r = new RectF(getBounds());
+            float rad = px(8);
+            p.setStyle(Paint.Style.FILL);
+            p.setShader(null);
+            p.setColor(Color.argb(150, 0, 0, 0));
+            c.drawRoundRect(r, rad, rad, p);
+            // shadow along the top edge, worn light along the bottom: the strip sits below the plate
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(px(2));
+            p.setColor(Color.argb(200, 0, 0, 0));
+            c.drawLine(r.left + rad, r.top + px(1), r.right - rad, r.top + px(1), p);
+            p.setColor(Color.argb(40, 255, 255, 255));
+            c.drawLine(r.left + rad, r.bottom - px(1), r.right - rad, r.bottom - px(1), p);
+            float sr = px(5);
+            screw(c, p, r.left - sr * 0.2f + px(2), r.centerY(), sr, 30);
+        }
+    }
+
     /** A tab plate on the selector bar. */
     Drawable tabPlate(boolean on) {
         return new TabDrawable(on);
