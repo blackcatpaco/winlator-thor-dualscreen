@@ -53,6 +53,18 @@ public final class ThorLink {
         PreferenceManager.getDefaultSharedPreferences(ctx).edit().putBoolean(PREF_ENABLED, on).apply();
     }
 
+    /**
+     * First step after any crash: if the game link was on, turn it off before the fallback ladder
+     * touches graphics or CPU settings. UE4SS hooks native code, so it is the likeliest new cause
+     * under Box64/FEX. The next PLAY's sync() removes what we installed. Returns what changed, or
+     * null when the link was already off.
+     */
+    static String offAfterCrash(Context ctx) {
+        if (!isEnabled(ctx)) return null;
+        setEnabled(ctx, false);
+        return "Game link turned off (you can turn it back on in Settings)";
+    }
+
     static File win64(File gameDir) {
         return new File(gameDir, "VotV/Binaries/Win64");
     }
