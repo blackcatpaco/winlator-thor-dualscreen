@@ -332,41 +332,71 @@ local function run(args)
     return "unknown command " .. tostring(verb)
 end
 
-local function readCommands()
-    local f = io.open(LINK .. "cmd.txt", "r")
-    if not f then return end
-    local text = f:read("a")
-    f:close()
-    if not text or text == "" then return end
-    for line in text:gmatch("[^\n]+") do
-        line = line:gsub("\r$", "")
-        local args = split(line)
-        local seq = tonumber(args[1])
-        if seq and seq > ack then
-            local ok, res = pcall(run, args)
-            ack = seq
-            addLog(seq .. " " .. (ok and tostring(res) or ("error: " .. tostring(res))))
-        end
-    end
-end
-
 -- ------------------------------------------------------------------ main loop
 
+-- The game thread only reads and sets properties. File IO and JSON work happen on UE4SS's
+-- async thread: on the Thor the game folder sits on Android's FUSE storage behind Wine and
+-- Box64/FEX, so a write there must never stall a frame.
 local busy = false
+local pending = nil          -- command lines read from cmd.txt, run on the game thread
+local snapshot = nil         -- state read on the game thread, written out here
+local lastBody, lastWrite = nil, -100
+local HEARTBEAT = 5          -- ticks: rewrite at least once a second so the app sees we're alive
 
-local function step()
+local function readCommandLines()
+    local f = io.open(LINK .. "cmd.txt", "r")
+    if not f then return nil end
+    local text = f:read("a")
+    f:close()
+    if not text or text == "" then return nil end
+    local lines = {}
+    for line in text:gmatch("[^\n]+") do
+        local args = split((line:gsub("\r$", "")))
+        local seq = tonumber(args[1])
+        if seq and seq > ack then lines[#lines + 1] = { seq, args } end
+    end
+    return #lines > 0 and lines or nil
+end
+
+local function gameStep()
     tick = tick + 1
-    pcall(readCommands)
+    if pending then
+        for _, c in ipairs(pending) do
+            if c[1] > ack then
+                local ok, res = pcall(run, c[2])
+                ack = c[1]
+                addLog(c[1] .. " " .. (ok and tostring(res) or ("error: " .. tostring(res))))
+            end
+        end
+        pending = nil
+    end
     local ok, s = pcall(readState)
     if not ok then s = { mod = VERSION, tick = tick, ack = ack, log = log, error = tostring(s) } end
-    writeAtomic("state.json", json(s))
+    snapshot = s
+end
+
+local function flush()
+    local s = snapshot
+    if not s then return end
+    snapshot = nil
+    local t = s.tick
+    s.tick = nil
+    local body = json(s)
+    if body ~= lastBody or t - lastWrite >= HEARTBEAT then
+        s.tick = t
+        writeAtomic("state.json", json(s))
+        lastBody, lastWrite = body, t
+    end
 end
 
 LoopAsync(TICK_MS, function()
     if not busy then
+        pcall(flush)
+        local ok, lines = pcall(readCommandLines)
+        if ok then pending = lines end
         busy = true
         ExecuteInGameThread(function()
-            pcall(step)
+            pcall(gameStep)
             busy = false
         end)
     end

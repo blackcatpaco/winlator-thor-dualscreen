@@ -28,11 +28,14 @@ public final class GameLink {
     }
 
     private static final long POLL_MS = 200;
-    private static final long STALE_MS = 3000;
+    /** Poll rate while there's no live game: the Thor's big cores belong to the emulator. */
+    private static final long IDLE_POLL_MS = 1000;
+    /** The mod rewrites state.json on change and at least once a second. */
+    private static final long STALE_MS = 3500;
     private static final int KEEP_COMMANDS = 24;
 
     private final File dir;
-    private final HandlerThread thread = new HandlerThread("ThorLink");
+    private final HandlerThread thread = new HandlerThread("ThorLink", android.os.Process.THREAD_PRIORITY_BACKGROUND);
     private final Handler io;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
@@ -40,6 +43,7 @@ public final class GameLink {
 
     private volatile JSONObject state;
     private long lastTick = -1, lastChange;
+    private String lastText;
     private long seq;
     private boolean running;
 
@@ -69,6 +73,13 @@ public final class GameLink {
         io.post(poll);
     }
 
+    /** Stops polling while the panel can't be seen; resume picks up where it left off. */
+    public void setPaused(boolean paused) {
+        if (!running) return;
+        io.removeCallbacks(poll);
+        if (!paused) io.post(poll);
+    }
+
     public void stop() {
         running = false;
         io.removeCallbacksAndMessages(null);
@@ -79,7 +90,7 @@ public final class GameLink {
         @Override public void run() {
             if (!running) return;
             try { read(); } catch (Throwable ignored) {}
-            io.postDelayed(this, POLL_MS);
+            io.postDelayed(this, state != null ? POLL_MS : IDLE_POLL_MS);
         }
     };
 
@@ -91,7 +102,12 @@ public final class GameLink {
         if (f.isFile()) {
             try {
                 String text = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
+                if (text.equals(lastText)) {
+                    if (state != null && now - lastChange > STALE_MS) { state = null; publish(null); }
+                    return;   // unchanged: no parse, no UI work
+                }
                 JSONObject s = new JSONObject(text);
+                lastText = text;
                 long tick = s.optLong("tick", -1);
                 if (tick != lastTick) { lastTick = tick; lastChange = now; }
                 long ack = s.optLong("ack", 0);
@@ -104,9 +120,12 @@ public final class GameLink {
         if (next != null && now - lastChange > STALE_MS) next = null;
         if (next != state) {
             state = next;
-            JSONObject s = next;
-            main.post(() -> { for (Listener l : listeners) l.onState(s); });
+            publish(next);
         }
+    }
+
+    private void publish(JSONObject s) {
+        main.post(() -> { for (Listener l : listeners) l.onState(s); });
     }
 
     /** Sends a command to the mod, e.g. send("add", "panels", "DL_FrFilterOffset", "0.1"). */

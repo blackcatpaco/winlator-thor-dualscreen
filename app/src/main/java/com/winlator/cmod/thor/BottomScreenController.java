@@ -57,13 +57,34 @@ public class BottomScreenController implements DisplayManager.DisplayListener {
         return new VotvPanel();
     }
 
+    /** Pauses the panel's work while the game is in the background. */
+    private final android.app.Application.ActivityLifecycleCallbacks lifecycle =
+            new android.app.Application.ActivityLifecycleCallbacks() {
+        @Override public void onActivityResumed(Activity a) { if (a == activity) updateVisible(); }
+        @Override public void onActivityPaused(Activity a) { if (a == activity) panel.setVisible(false); }
+        @Override public void onActivityCreated(Activity a, Bundle b) {}
+        @Override public void onActivityStarted(Activity a) {}
+        @Override public void onActivityStopped(Activity a) {}
+        @Override public void onActivitySaveInstanceState(Activity a, Bundle b) {}
+        @Override public void onActivityDestroyed(Activity a) {}
+    };
+
+    /** Visible only while the bottom screen is on and the game is in front. */
+    private void updateVisible() {
+        if (presentation == null) return;
+        boolean on = presentation.getDisplay().getState() != Display.STATE_OFF;
+        panel.setVisible(on && !activity.isFinishing());
+    }
+
     public void start() {
         if (displayManager == null) return;
+        activity.getApplication().registerActivityLifecycleCallbacks(lifecycle);
         displayManager.registerDisplayListener(this, new Handler(Looper.getMainLooper()));
         showOnSecondaryDisplay();
     }
 
     public void stop() {
+        activity.getApplication().unregisterActivityLifecycleCallbacks(lifecycle);
         if (displayManager != null) displayManager.unregisterDisplayListener(this);
         dismiss();
     }
@@ -112,7 +133,10 @@ public class BottomScreenController implements DisplayManager.DisplayListener {
         if (presentation != null && presentation.getDisplay().getDisplayId() == displayId) dismiss();
     }
 
-    @Override public void onDisplayChanged(int displayId) {}
+    @Override public void onDisplayChanged(int displayId) {
+        // The Thor can switch its bottom screen off on its own; stop the panel's work while it's dark.
+        if (presentation != null && presentation.getDisplay().getDisplayId() == displayId) updateVisible();
+    }
 
     static class PanelPresentation extends Presentation {
         private final XServer xServer;

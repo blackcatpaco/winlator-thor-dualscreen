@@ -92,6 +92,23 @@ class VotvDial extends View {
         return flutes;
     }
 
+    // Shaders depend only on size, so build them once instead of every frame while twisting.
+    private Shader skirtShader, gripShader, rimShader, capShader;
+
+    @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
+        float cx = w / 2f, cy = h / 2f;
+        float r = Math.min(cx, cy) - theme.px(4);
+        float grip = r * 0.84f * 0.80f;
+        skirtShader = new android.graphics.SweepGradient(cx, cy,
+                new int[]{0xff6f6860, 0xffb8afa3, 0xff5e5750, 0xff9a9187, 0xff4f4943, 0xffaea598, 0xff6f6860}, null);
+        gripShader = new android.graphics.LinearGradient(cx, cy - grip, cx, cy + grip,
+                0xff3b332e, 0xff120e0c, Shader.TileMode.CLAMP);
+        rimShader = new android.graphics.LinearGradient(cx, cy - grip, cx, cy + grip,
+                0xff7a6d63, 0xff050403, Shader.TileMode.CLAMP);
+        capShader = new android.graphics.SweepGradient(cx, cy,
+                new int[]{0xff2a2420, 0xff4d443d, 0xff1f1a17, 0xff433a34, 0xff2a2420}, null);
+    }
+
     @Override protected void onDraw(Canvas c) {
         float cx = getWidth() / 2f, cy = getHeight() / 2f;
         float r = Math.min(cx, cy) - theme.px(4);
@@ -114,9 +131,7 @@ class VotvDial extends View {
         p.setStyle(Paint.Style.FILL);
         p.setColor(0x88000000);
         c.drawCircle(cx + sh * 0.5f, cy + sh, skirt, p);
-        p.setShader(new android.graphics.SweepGradient(cx, cy,
-                new int[]{0xff6f6860, 0xffb8afa3, 0xff5e5750, 0xff9a9187, 0xff4f4943, 0xffaea598, 0xff6f6860},
-                null));
+        p.setShader(skirtShader);
         c.drawCircle(cx, cy, skirt, p);
         p.setShader(null);
         p.setStyle(Paint.Style.STROKE);
@@ -142,23 +157,20 @@ class VotvDial extends View {
         p.setColor(0x99000000);
         c.drawPath(fluted(cx + sh * 0.35f, cy + sh * 0.7f, grip, 12, 0.12f, angle), p);
         android.graphics.Path g = fluted(cx, cy, grip, 12, 0.12f, angle);
-        p.setShader(new android.graphics.LinearGradient(cx, cy - grip, cx, cy + grip,
-                0xff3b332e, 0xff120e0c, Shader.TileMode.CLAMP));
+        p.setShader(gripShader);
         c.drawPath(g, p);
         p.setShader(null);
         // rim light on the upper edge, shade on the lower edge
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(theme.px(2.5f));
-        p.setShader(new android.graphics.LinearGradient(cx, cy - grip, cx, cy + grip,
-                0xff7a6d63, 0xff050403, Shader.TileMode.CLAMP));
+        p.setShader(rimShader);
         c.drawPath(g, p);
         p.setShader(null);
 
         // top face: a flat, slightly recessed cap insert with brushed sheen
         float cap = grip * 0.70f;
         p.setStyle(Paint.Style.FILL);
-        p.setShader(new android.graphics.SweepGradient(cx, cy,
-                new int[]{0xff2a2420, 0xff4d443d, 0xff1f1a17, 0xff433a34, 0xff2a2420}, null));
+        p.setShader(capShader);
         c.drawCircle(cx, cy, cap, p);
         p.setShader(null);
         p.setStyle(Paint.Style.STROKE);

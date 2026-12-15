@@ -141,6 +141,11 @@ public class VotvPanel implements BottomPanel {
     public void setQuitAction(Runnable quit) { this.quitAction = quit; }
 
     @Override
+    public void setVisible(boolean visible) {
+        if (link != null) link.setPaused(!visible);
+    }
+
+    @Override
     public void onDetach() {
         if (clockTick != null) main.removeCallbacks(clockTick);
         if (ctl != null) ctl.release();
