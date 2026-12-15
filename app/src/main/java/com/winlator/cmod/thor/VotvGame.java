@@ -46,6 +46,7 @@ public final class VotvGame {
             S_DRIVER = "votv_driver", S_HUD = "votv_hud", S_ASYNC = "votv_async",
             S_RENDER = "votv_render", S_AUTOFIX = "votv_autofix", S_DIAG = "votv_diag";
     static final String PREF_FIX_STEP = "votv_fix_step", PREF_CRASH_SEEN = "votv_crash_seen";
+    static final String PREF_SAVE_FIX = "votv_save_fix";
     static final String[] RES = {"960x540", "1280x720", "1600x900", "1920x1080"};
     static final String[] FPS = {"Unlimited", "30", "45", "60"};
     static final String[] API = {"DirectX 11", "DirectX 12", "Vulkan"};
@@ -386,6 +387,8 @@ public final class VotvGame {
         if (c == null) throw new IllegalStateException("The game isn't set up yet.");
         applySettings(c);
         ensureGameDriveMapped(c, gameDir());
+        String saveFix = VotvSaveFix.apply(VotvReport.savedDir(c));
+        if (saveFix != null) prefs.edit().putString(PREF_SAVE_FIX, saveFix).apply();
         File exe = new File(gameDir(), SHIPPING_EXE);
         File desktop = new File(ctx.getFilesDir(), "votv.desktop");
         String home = "/home/" + ImageFs.USER;

@@ -108,6 +108,8 @@ final class VotvReport {
             info.append("env: ").append(c.getEnvVars()).append('\n');
             String fatal = fatalLine(c);
             if (fatal != null) info.append("fatal: ").append(fatal).append('\n');
+            String saveFix = game.prefs.getString(VotvGame.PREF_SAVE_FIX, null);
+            if (saveFix != null) info.append("save fix: ").append(saveFix).append('\n');
             z.putNextEntry(new ZipEntry("launcher-settings.txt"));
             z.write(info.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
             z.closeEntry();
