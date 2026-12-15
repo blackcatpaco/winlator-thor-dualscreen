@@ -40,6 +40,14 @@ final class VotvReport {
         return best;
     }
 
+    /** True when Unreal wrote a crash folder or a fatal log line after {@code since}. */
+    static boolean crashedSince(Container c, long since) {
+        if (since == 0) return false;
+        if (newestCrash(c, since) != null) return true;
+        File log = new File(savedDir(c), "Logs/VotV.log");
+        return log.isFile() && log.lastModified() >= since && fatalLine(c) != null;
+    }
+
     /** Scans the end of VotV.log for Unreal's fatal error line. */
     static String fatalLine(Container c) {
         File log = new File(savedDir(c), "Logs/VotV.log");
@@ -95,6 +103,17 @@ final class VotvReport {
             addTree(z, new File(saved, "Config"), "Config", 4L << 20);
             File crash = newestCrash(c, 0);
             if (crash != null) addTree(z, crash, "Crashes/" + crash.getName(), 64L << 20);
+            File dir = game.gameDir();
+            if (dir != null) {
+                File ue4ss = new File(dir, "VotV/Binaries/Win64/ue4ss/UE4SS.log");
+                if (ue4ss.isFile()) addTree(z, ue4ss, "UE4SS.log", 16L << 20);
+                File proxy = new File(dir, "VotV/Binaries/Win64/dwmapi.dll");
+                info.setLength(0);
+                info.append("game link (UE4SS dwmapi.dll) installed: ").append(proxy.isFile()).append('\n');
+                z.putNextEntry(new ZipEntry("mods.txt"));
+                z.write(info.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                z.closeEntry();
+            }
         }
         return zip;
     }
