@@ -81,7 +81,7 @@ public class VotvLauncherActivity extends AppCompatActivity {
         brand.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
         TextView credit = t.text("Voices of the Void is made by MrDrNose / EternityDev.\nThis launcher contains no game files.", 20, VotvTheme.DIM, false);
         brand.addView(credit);
-        TextView support = button("SUPPORT THE CREATOR", 22, v -> openCreator());
+        TextView support = button("SUPPORT MRDRNOSE", 22, v -> open(PATREON_URL));
         LinearLayout.LayoutParams sup = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, t.px(76));
         sup.topMargin = t.px(16);
         brand.addView(support, sup);
@@ -398,11 +398,16 @@ public class VotvLauncherActivity extends AppCompatActivity {
         }, "ThorLinkSync").start();
     }
 
-    private void openCreator() {
+    /** The creator's Patreon, for the support button. The game itself comes from itch.io. */
+    static final String PATREON_URL = "https://www.patreon.com/cw/eternitydev";
+
+    private void openCreator() { open(VotvArt.CREATOR_URL); }
+
+    private void open(String url) {
         try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(VotvArt.CREATOR_URL)));
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
         } catch (Exception e) {
-            Toast.makeText(this, VotvArt.CREATOR_URL, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, url, Toast.LENGTH_LONG).show();
         }
     }
 
