@@ -19,3 +19,6 @@ app/src/main/assets/proton-9.0-x86_64.txz
 app/src/main/assets/imagefs.tar.zst
 app/src/main/assets/imagefs.tar.zst.*
 app/src/main/assets/proton-11.0-7-arm64ec.tar.zst
+
+# UE4SS is fetched by CI for the game link, never committed
+app/src/main/assets/thor/link/ue4ss.zip

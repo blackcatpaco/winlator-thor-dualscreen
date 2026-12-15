@@ -256,6 +256,8 @@ public final class VotvGame {
         int hud = get(S_HUD, 0);
         if (hud == 1) env += " DXVK_HUD=fps";
         else if (hud == 2) env += " DXVK_HUD=fps,frametimes,gpuload,memory";
+        // Panel link: Wine has its own dwmapi, so UE4SS's proxy dll must be preferred explicitly.
+        env = ThorLink.envWithOverride(env.trim(), ThorLink.isEnabled(ctx) && hasGame() && ThorLink.hasLoader(gameDir()));
         c.setEnvVars(env.trim());
         c.saveData();
     }

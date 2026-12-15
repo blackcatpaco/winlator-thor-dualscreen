@@ -45,6 +45,17 @@ jobs:
           sudo apt-get install -y glslang-tools ninja-build zstd
           rustup target add aarch64-linux-android
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.14206865" "cmake;3.22.1" "platforms;android-35" "build-tools;35.0.0" > /dev/null
+      - name: Bundle UE4SS for the game link
+        # RE-UE4SS (MIT, https://github.com/UE4SS-RE/RE-UE4SS) loads the ThorLink Lua mod in the
+        # player's game. The app falls back to downloading this same file if it isn't bundled.
+        run: |
+          set -euo pipefail
+          out=app/src/main/assets/thor/link/ue4ss.zip
+          curl -fsSL --retry 4 --retry-delay 10 -o "$out" \
+            https://github.com/UE4SS-RE/RE-UE4SS/releases/download/v4.0.0/UE4SS_v4.0.0.zip
+          sha256sum "$out"
+          unzip -l "$out"
+          unzip -l "$out" | grep -qi 'dwmapi.dll'
       - name: Build APK
         env:
           # Keep memory in check on the 16 GB runner: smaller Gradle heap, fewer parallel jobs.
