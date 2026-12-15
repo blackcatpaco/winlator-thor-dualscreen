@@ -310,7 +310,13 @@ android {
         }
     }
 
-    testOptions { unitTests.includeAndroidResources = true }
+    testOptions {
+        unitTests.includeAndroidResources = true
+        // Pass -Dvotv.* (panel screenshot options) and -Drobolectric.* through to unit tests.
+        unitTests.all {
+            systemProperties System.properties.findAll { k, v -> k.toString().startsWith('votv.') || k.toString().startsWith('robolectric.') }
+        }
+    }
 
     buildFeatures {
         prefab = true
