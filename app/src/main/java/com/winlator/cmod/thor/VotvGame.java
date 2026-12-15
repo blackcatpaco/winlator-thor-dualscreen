@@ -37,6 +37,7 @@ import java.util.List;
 public final class VotvGame {
     static final String PREF_GAME_DIR = "votv_game_dir";
     static final String PREF_CONTAINER = "votv_container_id";
+    static final String PREF_LAST_LAUNCH = "votv_last_launch";
     static final String CONTAINER_NAME = "Voices of the Void";
     static final String SHIPPING_EXE = "VotV/Binaries/Win64/VotV-Win64-Shipping.exe";
 
@@ -241,6 +242,9 @@ public final class VotvGame {
         String dx = setKey(c.getDXWrapperConfig(), ",", "framerate", fps);
         dx = setKey(dx, ",", "async", get(S_ASYNC, 1) == 1 ? "1" : "0");
         dx = setKey(dx, ",", "asyncCache", get(S_ASYNC, 1) == 1 ? "1" : "0");
+        // DX12 needs a real VKD3D-Proton; the container default ("None") falls back to Wine's
+        // own d3d12, which can't run Unreal's DX12 renderer.
+        dx = setKey(dx, ",", "vkd3dVersion", get(S_API, 0) == 1 ? "2.14.1" : "None");
         c.setDXWrapperConfig(dx);
 
         String driver = prefs.getString(S_DRIVER, "");
@@ -256,6 +260,8 @@ public final class VotvGame {
         int hud = get(S_HUD, 0);
         if (hud == 1) env += " DXVK_HUD=fps";
         else if (hud == 2) env += " DXVK_HUD=fps,frametimes,gpuload,memory";
+        // Proton: lets the in-game TV play videos (Media Foundation) instead of staying black.
+        env = removeEnv(env, "WINE_DO_NOT_CREATE_DXGI_DEVICE_MANAGER") + " WINE_DO_NOT_CREATE_DXGI_DEVICE_MANAGER=1";
         // Panel link: Wine has its own dwmapi, so UE4SS's proxy dll must be preferred explicitly.
         env = ThorLink.envWithOverride(env.trim(), ThorLink.isEnabled(ctx) && hasGame() && ThorLink.hasLoader(gameDir()));
         c.setEnvVars(env.trim());
