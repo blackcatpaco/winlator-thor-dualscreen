@@ -16,6 +16,12 @@ public interface BottomPanel {
     /** Called when the panel is removed, e.g. the game closes or the display goes away. */
     default void onDetach() {}
 
+    /**
+     * The bottom screen was switched off, or the game went to the background. A panel should
+     * stop polling and animating while hidden so the Thor's cores and battery go to the game.
+     */
+    default void setVisible(boolean visible) {}
+
     /** Gives the panel a way to close the game (and return to the launcher). */
     default void setQuitAction(Runnable quit) {}
 }

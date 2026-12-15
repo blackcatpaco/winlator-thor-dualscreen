@@ -309,7 +309,8 @@ public class VotvLauncherActivity extends AppCompatActivity {
         // Apply the next fallback step once per crash.
         String fix = game.prefs.getString(VotvGame.PREF_CRASH_SEEN + "_fix", null);
         if (game.prefs.getLong(VotvGame.PREF_CRASH_SEEN, 0) != last) {
-            fix = game.get(VotvGame.S_AUTOFIX, 1) == 1 ? game.applyNextFix() : null;
+            fix = ThorLink.offAfterCrash(this);
+            if (fix == null) fix = game.get(VotvGame.S_AUTOFIX, 1) == 1 ? game.applyNextFix() : null;
             game.prefs.edit().putLong(VotvGame.PREF_CRASH_SEEN, last)
                     .putString(VotvGame.PREF_CRASH_SEEN + "_fix", fix).apply();
         }

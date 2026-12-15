@@ -1,0 +1,92 @@
+package com.winlator.cmod.thor;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.view.View;
+
+
+import org.json.JSONObject;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.shadows.ShadowLooper;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+
+/**
+ * Renders every bottom-panel page at the Thor's 1240x1080 to app/build/panel-shots/ for a visual check.
+ * Optional: -Dvotv.pak=/path/to/VotV-WindowsNoEditor.pak renders with the game's art and fonts,
+ * and -Dvotv.live=1 fills the readouts with sample game-link data.
+ */
+@RunWith(RobolectricTestRunner.class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = 34, qualifiers = "w1240dp-h1080dp-land-mdpi")
+public class PanelScreenshotTest {
+    private static final int W = 1240, H = 1080;
+
+    @Test
+    public void renderPages() throws Exception {
+        Context ctx = org.robolectric.RuntimeEnvironment.getApplication();
+        String pak = System.getProperty("votv.pak");
+        if (pak != null && new File(pak).isFile()) new VotvArt(ctx).extractFrom(new File(pak));
+        File out = new File("build/panel-shots");
+        out.mkdirs();
+
+        boolean liveData = System.getProperty("votv.live") != null;
+        if (liveData) {
+            File game = new File(ctx.getFilesDir(), "fake-game");
+            game.mkdirs();
+            androidx.preference.PreferenceManager.getDefaultSharedPreferences(ctx).edit()
+                    .putBoolean(ThorLink.PREF_ENABLED, true)
+                    .putString(VotvGame.PREF_GAME_DIR, game.getAbsolutePath()).commit();
+        }
+        VotvPanel panel = new VotvPanel();
+        View root = panel.createView(ctx, null);
+        Method showTab = VotvPanel.class.getDeclaredMethod("showTab", int.class);
+        showTab.setAccessible(true);
+        String[] names = {"0-download", "1-coords", "2-map", "3-base", "4-kit", "5-game"};
+        for (int i = 0; i < names.length; i++) {
+            showTab.invoke(panel, i);
+            ShadowLooper.idleMainLooper();
+            if (liveData) injectLive(panel);
+            shot(root, new File(out, names[i] + ".png"));
+        }
+        Method atv = VotvPanel.class.getDeclaredMethod("atvPage");
+        atv.setAccessible(true);
+        Method setPage = VotvPanel.class.getDeclaredMethod("setPage", View.class);
+        setPage.setAccessible(true);
+        setPage.invoke(panel, atv.invoke(panel));
+        shot(root, new File(out, "6-atv.png"));
+        panel.onDetach();
+    }
+
+    private static void injectLive(VotvPanel panel) throws Exception {
+        JSONObject s = new JSONObject("{\"mod\":1,\"tick\":42,\"ack\":3,\"game\":true,"
+                + "\"log\":[\"1 pong\",\"2 dump.txt written (812 lines)\"],"
+                + "\"download\":{\"active\":true,\"progress\":0.42,\"fr\":1.5,\"po\":-3,\"frOffset\":0.1,\"poOffset\":-0.25,\"frFilter\":true,\"detect\":0.8},"
+                + "\"process\":{\"active\":false},\"power\":{\"total\":100,\"used\":41,\"ratio\":0.41,\"brokenServers\":1},"
+                + "\"save\":{\"points\":1234},\"clock\":{\"hour\":21,\"minute\":7,\"dayNum\":3,\"rain\":true},"
+                + "\"player\":{\"x\":0,\"y\":0,\"yaw\":45},\"dishes\":[]}");
+        Field f = VotvPanel.class.getDeclaredField("linkListener");
+        f.setAccessible(true);
+        ((GameLink.Listener) f.get(panel)).onState(s);
+    }
+
+    private static void shot(View root, File f) throws Exception {
+        ShadowLooper.idleMainLooper();
+        root.measure(View.MeasureSpec.makeMeasureSpec(W, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(H, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, W, H);
+        Bitmap b = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+        root.draw(new Canvas(b));
+        try (FileOutputStream o = new FileOutputStream(f)) {
+            b.compress(Bitmap.CompressFormat.PNG, 100, o);
+        }
+    }
+}

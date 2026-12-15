@@ -89,36 +89,46 @@ public class VotvPanel implements BottomPanel {
     private void build() {
         if (clockTick != null) main.removeCallbacks(clockTick);
         if (ctl != null) ctl.release();
-        t = new VotvTheme(ctx);
+        t = new VotvTheme(ctx, true);
         ctl = new VotvControls(t, bridge);
         host.removeAllViews();
 
         LinearLayout root = new LinearLayout(ctx);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(VotvTheme.BG);
+        root.setBackground(t.chassis());
 
+        // Selector bar. Inset from the sides so nothing sits under the screen's rounded corners.
         LinearLayout nav = new LinearLayout(ctx);
-        nav.setBackgroundColor(VotvTheme.NAV);
+        nav.setGravity(Gravity.CENTER_VERTICAL);
+        nav.setPadding(t.px(VotvTheme.SAFE_INSET + 40), t.px(6), t.px(VotvTheme.SAFE_INSET + 40), 0);
         for (int i = 0; i < TABS.length; i++) {
             final int idx = i;
-            TextView tab = t.text(TABS[i], 22, VotvTheme.TEXT, false);
+            TextView tab = t.textExact(TABS[i], 25, VotvTheme.TEXT, t.ui);
             tab.setGravity(Gravity.CENTER);
+            tab.setPadding(0, 0, 0, t.px(14));
+            tab.setShadowLayer(t.px(1.5f), 0, t.px(2), Color.BLACK);
             tab.setOnClickListener(v -> showTab(idx));
             tabViews[i] = tab;
             nav.addView(tab, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
         }
         if (link != null) {
-            linkLamp = t.text("LINK", 18, VotvTheme.DIM, true);
+            linkLamp = t.textExact("LINK", 19, VotvTheme.DIM, t.mono);
             linkLamp.setGravity(Gravity.CENTER);
             linkLamp.setContentDescription("Game link status");
-            nav.addView(linkLamp, new LinearLayout.LayoutParams(t.px(72), ViewGroup.LayoutParams.MATCH_PARENT));
+            nav.addView(linkLamp, new LinearLayout.LayoutParams(t.px(62), ViewGroup.LayoutParams.MATCH_PARENT));
             updateLinkLamp();
         }
-        nav.addView(nixieClock(), new LinearLayout.LayoutParams(t.px(268), ViewGroup.LayoutParams.MATCH_PARENT));
-        root.addView(nav, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, t.px(88)));
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(t.px(236), t.px(96));
+        clp.leftMargin = t.px(8);
+        nav.addView(nixieClock(), clp);
+        root.addView(nav, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, t.px(112)));
+        View stripe = new View(ctx);
+        stripe.setBackground(t.hazard());
+        root.addView(stripe, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, t.px(12)));
 
         content = new FrameLayout(ctx);
-        content.setPadding(t.px(22), t.px(22), t.px(22), t.px(22));
+        int safe = t.px(VotvTheme.SAFE_INSET);
+        content.setPadding(safe, t.px(18), safe, safe);
         root.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
         showTab(Math.max(0, Math.min(TABS.length - 1, prefs.getInt(PREF_TAB, 0))));
@@ -129,6 +139,11 @@ public class VotvPanel implements BottomPanel {
 
     @Override
     public void setQuitAction(Runnable quit) { this.quitAction = quit; }
+
+    @Override
+    public void setVisible(boolean visible) {
+        if (link != null) link.setPaused(!visible);
+    }
 
     @Override
     public void onDetach() {
@@ -166,7 +181,7 @@ public class VotvPanel implements BottomPanel {
         for (int i = 0; i < tabViews.length; i++) {
             boolean on = i == idx;
             tabViews[i].setTextColor(on ? VotvTheme.AMBER : VotvTheme.TEXT);
-            tabViews[i].setBackground(on ? tabOn() : null);
+            tabViews[i].setBackground(t.tabPlate(on));
         }
         View page;
         switch (idx) {
@@ -197,11 +212,14 @@ public class VotvPanel implements BottomPanel {
     private View nixieClock() {
         LinearLayout c = new LinearLayout(ctx);
         c.setGravity(Gravity.CENTER);
-        c.setBackgroundColor(Color.parseColor("#0b0806"));
+        GradientDrawable housing = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.parseColor("#1a120c"), Color.parseColor("#090605")});
+        housing.setCornerRadius(t.px(10));
+        housing.setStroke(t.px(3), Color.parseColor("#3c3128"));
+        c.setBackground(housing);
         TextView[] tubes = new TextView[4];
         for (int i = 0; i < 4; i++) {
-            tubes[i] = t.text("0", 46, VotvTheme.NIXIE, true);
-            tubes[i].setTypeface(t.nixie);
+            tubes[i] = t.textExact("0", 50, VotvTheme.NIXIE, t.nixie);
             tubes[i].setShadowLayer(t.px(10), 0, 0, Color.parseColor("#ff5a00"));
             tubes[i].setGravity(Gravity.CENTER);
             GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
@@ -209,10 +227,10 @@ public class VotvPanel implements BottomPanel {
             g.setCornerRadii(new float[]{t.px(22), t.px(22), t.px(22), t.px(22), t.px(6), t.px(6), t.px(6), t.px(6)});
             g.setStroke(t.px(1), Color.parseColor("#6b5a46"));
             tubes[i].setBackground(g);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(t.px(44), t.px(66));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(t.px(44), t.px(76));
             lp.setMargins(t.px(3), 0, t.px(3), 0);
             if (i == 2) {
-                TextView colon = t.text(":", 40, Color.parseColor("#ff9a4a"), true);
+                TextView colon = t.textExact(":", 40, Color.parseColor("#ff9a4a"), t.mono);
                 c.addView(colon);
             }
             c.addView(tubes[i], lp);
@@ -275,7 +293,7 @@ public class VotvPanel implements BottomPanel {
 
     private LinearLayout panel(LinearLayout inner) {
         inner.setBackground(t.panel());
-        inner.setPadding(t.px(22), t.px(22), t.px(22), t.px(22));
+        inner.setPadding(t.px(28), t.px(26), t.px(28), t.px(30));
         return inner;
     }
 
@@ -323,7 +341,7 @@ public class VotvPanel implements BottomPanel {
 
         LinearLayout bottom = row(g);
         add(page, bottom, 0).getLayoutParams().height = t.px(120);
-        String aim = "AIM AT THE KNOB YOU PICKED, THEN TURN.\nEACH CLICK = E + ONE WHEEL TICK.";
+        String aim = "AIM AT A KNOB, THEN TURN. 1 CLICK = E + 1 WHEEL TICK.\nFIND IT ON 100 / 15, FINE TUNE ON 10 / 5, THEN 1.";
         TextView status = add(bottom, hint(aim), 3);
         onLive(st -> status.setText(linked(st) ? downloadStatus(st) : aim));
         LinearLayout press = row(0);
@@ -375,9 +393,18 @@ public class VotvPanel implements BottomPanel {
             f.setBackground(t.button());
             f.setClickable(true);
             View iv = art(stepRes[i], "x" + stepRes[i].substring(6), 28);
-            int pad = t.px(6);
-            f.setPadding(pad, pad, pad, pad);
-            f.addView(iv);
+            // Sit the plate inside the key face: clear of the bevel, the lamp strip and the lip.
+            iv.setClipToOutline(true);
+            iv.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(View v, android.graphics.Outline o) {
+                    o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), t.px(5));
+                }
+            });
+            f.setPadding(t.px(16), t.px(16), t.px(16), t.px(17));
+            boolean img = iv instanceof ImageView;
+            if (img) ((ImageView) iv).setAdjustViewBounds(true);
+            f.addView(iv, new FrameLayout.LayoutParams(img ? FrameLayout.LayoutParams.WRAP_CONTENT
+                    : FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER));
             frames[i] = f;
             add(plates, f, 1);
         }
@@ -386,7 +413,7 @@ public class VotvPanel implements BottomPanel {
             frames[i].setOnClickListener(v -> { for (int j = 0; j < frames.length; j++) frames[j].setSelected(j == idx); });
         }
         frames[0].setSelected(true);
-        add(c, plates, 0).getLayoutParams().height = t.px(90);
+        add(c, plates, 0).getLayoutParams().height = t.px(100);
 
         LinearLayout pm = row(t.px(12));
         add(pm, ctl.action("-", 48, () -> { dial.nudge(-1); ctl.knobStep(-1); }), 1);
@@ -399,25 +426,41 @@ public class VotvPanel implements BottomPanel {
     private View coordsPage() {
         int g = t.px(18);
         LinearLayout page = row(g);
-        LinearLayout left = add(page, panel(col(g)), 1.2f);
+        LinearLayout left = add(page, panel(col(g)), 1.1f);
         add(left, tapeRow("MOVE CURSOR"), 0);
         add(left, wasdPad(false), 1);
+        // Coordinates log (B on the real panel): scan arrows and ping results, live from the game link.
+        String logHint = "PING ERRORS: 1 DISHES MOVING  2 NO SIGNAL\n3 INVALID OBJECT  4 SENSOR ERROR";
+        TextView coordLog = add(left, hint(logHint), 0);
+        onLive(st -> {
+            if (!linked(st)) { coordLog.setText(logHint); return; }
+            String log = GameLink.str(st, "coords.log");
+            String[] lines = log == null ? new String[0] : log.trim().split("\n");
+            StringBuilder b = new StringBuilder();
+            for (int i = Math.max(0, lines.length - 2); i < lines.length; i++) b.append(lines[i].trim()).append('\n');
+            double cd = GameLink.num(st, "coords.cooldown");
+            b.append(Double.isNaN(cd) || cd <= 0 ? "SCAN READY" : "SCAN COOLDOWN " + fmt(cd, 1) + "s");
+            coordLog.setText(b.toString().trim());
+        });
 
-        LinearLayout right = add(page, panel(col(g)), 1);
+        LinearLayout right = add(page, panel(col(t.px(14))), 1);
         add(right, tapeRow("COORDINATES PANEL"), 0);
-        add(right, ctl.key("SCAN  (SHIFT)", 26, XKeycode.KEY_SHIFT_L), 1);
-        add(right, ctl.key("PING  (ENTER)", 26, XKeycode.KEY_ENTER), 1);
-        add(right, ctl.key("SWITCH TARGET  (ALT)", 26, XKeycode.KEY_ALT_L), 1);
+        LinearLayout seat = row(g);
+        add(seat, ctl.key("USE (E)", 26, XKeycode.KEY_E), 1);
+        add(seat, ctl.key("LEAVE (ESC)", 26, XKeycode.KEY_ESC), 1);
+        add(right, seat, 1);
+        add(right, ctl.key("QUICK SCAN (SHIFT)", 26, XKeycode.KEY_SHIFT_L), 1);
+        add(right, ctl.key("PING (ENTER)", 26, XKeycode.KEY_ENTER), 1);
+        add(right, tapeRow("RADARS"), 0);
         LinearLayout radars = row(g);
-        add(radars, ctl.key("1", 36, XKeycode.KEY_1), 1);
-        add(radars, ctl.key("2", 36, XKeycode.KEY_2), 1);
-        add(radars, ctl.key("3", 36, XKeycode.KEY_3), 1);
-        add(right, tapeRow("BRING RADAR"), 0);
+        add(radars, ctl.key("1", 34, XKeycode.KEY_1), 1);
+        add(radars, ctl.key("2", 34, XKeycode.KEY_2), 1);
+        add(radars, ctl.key("3", 34, XKeycode.KEY_3), 1);
+        add(radars, ctl.key("ALT", 26, XKeycode.KEY_ALT_L), 1.3f);
         add(right, radars, 1);
-        add(right, tapeRow("FOREST RADAR ZOOM"), 0);
         LinearLayout zoom = row(g);
-        add(zoom, ctl.key("ZOOM IN (E)", 24, XKeycode.KEY_E), 1);
-        add(zoom, ctl.key("ZOOM OUT (Q)", 24, XKeycode.KEY_Q), 1);
+        add(zoom, ctl.key("ZOOM + (E)", 24, XKeycode.KEY_E), 1);
+        add(zoom, ctl.key("ZOOM - (Q)", 24, XKeycode.KEY_Q), 1);
         add(right, zoom, 1);
         return page;
     }
@@ -487,7 +530,7 @@ public class VotvPanel implements BottomPanel {
 
         LinearLayout info = panel(col(t.px(10)));
         TextView kindTape = t.tape("SATELLITE DISH");
-        TextView selId = t.text("A", 64, VotvTheme.GREEN, true);
+        TextView selId = t.text("A", 44, VotvTheme.GREEN, true);
         TextView selInfo = t.text("", 24, VotvTheme.GREEN, true);
         selInfo.setBackground(t.screen());
         selInfo.setPadding(t.px(12), t.px(10), t.px(12), t.px(10));
@@ -514,25 +557,25 @@ public class VotvPanel implements BottomPanel {
                 }
                 Object[] cur = find(mapSel);
                 String k = kind(mapSel);
-                kindTape.setText(k.equals("sat") ? "SATELLITE DISH" : k.equals("tr") ? "TRANSFORMER" : "CR SITE");
+                kindTape.setText(k.equals("sat") ? "DISH" : k.equals("tr") ? "TRANSFORMER" : "CR SITE");
                 selId.setText(mapSel);
                 int x = (Integer) cur[1], y = (Integer) cur[2];
                 String grid = "ABCDEFGH".charAt(Math.min(7, (int) (x / 108.75f))) + "" + (Math.min(7, (int) (y / 108.75f)) + 1);
-                String s = "GRID " + grid + "\nNEAREST T: " + nearest(cur, "tr") + "\nNEAREST CR: " + nearest(cur, "cr");
-                if (k.equals("sat")) s = "DISH " + nato(mapSel).toUpperCase(Locale.US) + "\n" + s;
+                String s = "GRID " + grid + "\nNEAR T " + nearest(cur, "tr") + "\nNEAR " + nearest(cur, "cr");
+                if (k.equals("sat")) s = nato(mapSel).toUpperCase(Locale.US) + "\n" + s;
                 selInfo.setText(s);
                 cal.setVisibility(k.equals("sat") ? View.VISIBLE : View.GONE);
-                calNote.setVisibility(k.equals("sat") ? View.VISIBLE : View.GONE);
-                cal.setText("CALIBRATE  sd.cal " + (k.equals("sat") ? nato(mapSel) : ""));
+                calNote.setVisibility(View.GONE);
+                cal.setText("CALIBRATE\nsd.cal " + (k.equals("sat") ? nato(mapSel) : ""));
             }
         };
         for (int i = 0; i < SITES.length; i++) {
             String id = (String) SITES[i][0];
-            TextView b = t.text(id, 28, VotvTheme.GREEN, true);
+            TextView b = t.textExact(id, 32, VotvTheme.GREEN, t.mono);
             b.setGravity(Gravity.CENTER);
             b.setPadding(t.px(6), 0, t.px(6), 0);
             b.setMinWidth(t.px(44));
-            int w = t.px(id.length() > 1 ? 64 : 44), h = t.px(44);
+            int w = t.px(id.length() > 1 ? 80 : 50), h = t.px(50);
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);
             lp.leftMargin = t.px((Integer) SITES[i][1]) - w / 2;
             lp.topMargin = t.px((Integer) SITES[i][2]) - h / 2;
@@ -554,7 +597,7 @@ public class VotvPanel implements BottomPanel {
         add(info, selId, 0);
         add(info, selInfo, 0);
         add(info, new View(ctx), 1);
-        add(info, cal, 0).getLayoutParams().height = t.px(64);
+        add(info, cal, 0).getLayoutParams().height = t.px(96);
         add(info, calNote, 0);
         cal.setOnClickListener(v -> {
             VotvControls.tick(v);
@@ -943,13 +986,12 @@ public class VotvPanel implements BottomPanel {
         boolean ready = t.art.isReady();
         TextView about = t.text(
                 "Voices of the Void is made by MrDrNose / EternityDev.\n"
-              + "Support the creator at " + VotvArt.CREATOR_URL + "\n\n"
-              + (ready ? "Panel art is read from your own copy of the game. Nothing from the game ships with this app."
-                       : "Plain look: the panel couldn't read art from your game files. Use READ ART AGAIN to retry."),
-                24, VotvTheme.TEXT, false);
+              + "Support the creator: " + VotvArt.CREATOR_URL.replace("https://", "")
+              + (ready ? "" : "\nPlain look: no art read from your game files yet."),
+                22, VotvTheme.TEXT, false);
         about.setLineSpacing(t.px(4), 1f);
         add(page, about, 0);
-        TextView status = hint("Settings for resolution, frame cap and graphics live in the launcher.");
+        TextView status = hint("Graphics settings live in the launcher.");
         add(page, status, 0);
         if (link != null) {
             add(page, tapeRow("GAME LINK"), 0);
@@ -1039,7 +1081,7 @@ public class VotvPanel implements BottomPanel {
         double used = GameLink.num(s, "power.used"), total = GameLink.num(s, "power.total");
         b.append("\nPOWER ").append(fmt(used, 0)).append(" / ").append(fmt(total, 0));
         double broken = GameLink.num(s, "power.brokenServers");
-        if (!Double.isNaN(broken) && broken > 0) b.append("   SERVERS DOWN ").append((int) broken);
+        if (!Double.isNaN(broken) && broken > 0) b.append("\nSERVERS DOWN ").append((int) broken);
         return b.toString();
     }
 
@@ -1052,7 +1094,7 @@ public class VotvPanel implements BottomPanel {
         if (!err.isEmpty()) b.append("ERROR ").append(err).append('\n');
         JSONArray log = s.optJSONArray("log");
         if (log != null) for (int i = Math.max(0, log.length() - 5); i < log.length(); i++) b.append("> ").append(log.optString(i)).append('\n');
-        b.append("Dump file: ").append(new java.io.File(link.dir(), "dump.txt"));
+        b.append("DUMP FILE: game folder > VotV/Binaries/Win64/ue4ss/Mods/ThorLink/link/dump.txt");
         return b.toString();
     }
 
