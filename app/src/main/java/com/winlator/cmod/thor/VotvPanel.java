@@ -128,7 +128,7 @@ public class VotvPanel implements BottomPanel {
             nav.addView(linkLamp, new LinearLayout.LayoutParams(t.px(62), ViewGroup.LayoutParams.MATCH_PARENT));
             updateLinkLamp();
         }
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(t.px(236), t.px(96));
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(t.px(246), t.px(104));
         clp.leftMargin = t.px(8);
         nav.addView(nixieClock(), clp);
         root.addView(nav, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, t.px(112)));
@@ -228,27 +228,15 @@ public class VotvPanel implements BottomPanel {
     private View nixieClock() {
         LinearLayout c = new LinearLayout(ctx);
         c.setGravity(Gravity.CENTER);
-        GradientDrawable housing = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.parseColor("#1a120c"), Color.parseColor("#090605")});
-        housing.setCornerRadius(t.px(10));
-        housing.setStroke(t.px(3), Color.parseColor("#3c3128"));
-        c.setBackground(housing);
-        TextView[] tubes = new TextView[4];
+        c.setPadding(t.px(10), t.px(3), t.px(10), t.px(3));
+        c.setBackground(new ClockHousing());
+        VotvNixie.Tube[] tubes = new VotvNixie.Tube[4];
+        VotvNixie.Colon colon = new VotvNixie.Colon(ctx, t);
         for (int i = 0; i < 4; i++) {
-            tubes[i] = t.textExact("0", 50, VotvTheme.NIXIE, t.nixie);
-            tubes[i].setShadowLayer(t.px(10), 0, 0, Color.parseColor("#ff5a00"));
-            tubes[i].setGravity(Gravity.CENTER);
-            GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                    new int[]{Color.parseColor("#2a140a"), Color.parseColor("#120905")});
-            g.setCornerRadii(new float[]{t.px(22), t.px(22), t.px(22), t.px(22), t.px(6), t.px(6), t.px(6), t.px(6)});
-            g.setStroke(t.px(1), Color.parseColor("#6b5a46"));
-            tubes[i].setBackground(g);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(t.px(44), t.px(76));
-            lp.setMargins(t.px(3), 0, t.px(3), 0);
-            if (i == 2) {
-                TextView colon = t.textExact(":", 40, Color.parseColor("#ff9a4a"), t.mono);
-                c.addView(colon);
-            }
+            tubes[i] = new VotvNixie.Tube(ctx, t);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(t.px(VotvNixie.TUBE_W), t.px(98));
+            lp.setMargins(t.px(2), 0, t.px(2), 0);
+            if (i == 2) c.addView(colon, new LinearLayout.LayoutParams(t.px(16), t.px(98)));
             c.addView(tubes[i], lp);
         }
         c.setContentDescription("Clock");
@@ -262,10 +250,8 @@ public class VotvPanel implements BottomPanel {
             String key = s + game;
             if (key.equals(c.getTag())) return;
             c.setTag(key);
-            for (int i = 0; i < 4; i++) {
-                tubes[i].setText(String.valueOf(s.charAt(i)));
-                tubes[i].setTextColor(game ? VotvTheme.NIXIE : Color.parseColor("#d9a77a"));
-            }
+            for (int i = 0; i < 4; i++) tubes[i].set(s.charAt(i), game);
+            colon.set(game);
             c.setContentDescription(game ? "In-game time" : "Clock");
         };
         clockTick = new Runnable() {
@@ -276,6 +262,52 @@ public class VotvPanel implements BottomPanel {
         };
         clockTick.run();
         return c;
+    }
+
+    /** Riveted steel box with a dark window the tubes sit in. */
+    private final class ClockHousing extends android.graphics.drawable.Drawable {
+        private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        @Override public void draw(android.graphics.Canvas cv) {
+            android.graphics.RectF r = new android.graphics.RectF(getBounds());
+            float rad = t.px(8);
+            p.setShader(new android.graphics.LinearGradient(0, r.top, 0, r.bottom,
+                    Color.parseColor("#4a4440"), Color.parseColor("#1c1917"), android.graphics.Shader.TileMode.CLAMP));
+            cv.drawRoundRect(r, rad, rad, p);
+            p.setShader(null);
+            android.graphics.RectF win = new android.graphics.RectF(r.left + t.px(6), r.top + t.px(4), r.right - t.px(6), r.bottom - t.px(4));
+            p.setColor(Color.parseColor("#070504"));
+            cv.drawRoundRect(win, rad * 0.6f, rad * 0.6f, p);
+            p.setStyle(android.graphics.Paint.Style.STROKE);
+            p.setStrokeWidth(t.px(1.5f));
+            p.setColor(Color.argb(60, 255, 255, 255));
+            cv.drawLine(r.left + rad, r.top + t.px(1), r.right - rad, r.top + t.px(1), p);
+            // the tubes stand on a worn wooden plinth, like a bench-built clock
+            float plank = t.px(10);
+            android.graphics.RectF wood = new android.graphics.RectF(win.left, win.bottom - plank, win.right, win.bottom);
+            p.setStyle(android.graphics.Paint.Style.FILL);
+            p.setShader(new android.graphics.LinearGradient(0, wood.top, 0, wood.bottom,
+                    Color.parseColor("#a8703a"), Color.parseColor("#55331a"), android.graphics.Shader.TileMode.CLAMP));
+            cv.drawRect(wood, p);
+            p.setShader(null);
+            p.setStrokeWidth(Math.max(1, t.px(0.8f)));
+            p.setStyle(android.graphics.Paint.Style.STROKE);
+            p.setColor(Color.argb(70, 30, 15, 5));
+            for (int i = 1; i < 4; i++) {
+                float y = wood.top + plank * i / 4f;
+                cv.drawLine(wood.left, y, wood.right, y + t.px(i % 2 == 0 ? 1 : -1), p);
+            }
+            p.setColor(Color.argb(90, 255, 210, 160));
+            cv.drawLine(wood.left, wood.top, wood.right, wood.top, p);
+            p.setStyle(android.graphics.Paint.Style.FILL);
+            float sr = t.px(3);
+            for (float y : new float[]{r.top + t.px(9), r.bottom - t.px(9)}) {
+                t.screw(cv, p, r.left + t.px(3) + sr * 0.2f, y, sr, 20);
+                t.screw(cv, p, r.right - t.px(3) - sr * 0.2f, y, sr, 70);
+            }
+        }
+        @Override public void setAlpha(int a) {}
+        @Override public void setColorFilter(android.graphics.ColorFilter f) {}
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
     // ---------------------------------------------------------------- layout helpers
