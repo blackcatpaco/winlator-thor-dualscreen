@@ -31,11 +31,12 @@ The app uses Winlator Ludashi's package name with a different signature, so unin
 ## Using it
 
 - **Home**: PLAY, SETTINGS, SAVE CRASH REPORT, CHANGE GAME FILES.
-- **Settings**: only what affects the game: resolution, frame cap, graphics API (DX11 / DX12 / Vulkan), renderer
-  (Full or Lite), CPU translation (Stable / Balanced / Fast), GPU driver (import a Turnip `.zip`), shader stutter
-  fix, performance overlay, bottom panel on/off, and auto-fix crashes.
+- **Settings**: only what affects the game: resolution, frame cap, graphics API (DX11 / DX12 / Vulkan),
+  CPU translation (Stable / Balanced / Fast), GPU driver (import a Turnip `.zip`), audio, controller, performance
+  overlay, bottom panel on/off, diagnostic log, and auto-fix crashes.
 - **Auto-fix crashes**: after a crash, the next PLAY tries a safer setup, one step at a time. The order is CPU Stable,
-  then Vulkan, then DX11 Lite, then the default driver, then 960x540.
+  then Vulkan, then back to DX11, then the default driver, then 960x540. A crash inside the sound system
+  switches audio to PulseAudio instead.
 - **In game**: back asks before quitting. The bottom panel has tabs for DOWNLOAD, COORDS, MAP, BASE, KIT and GAME
   (credits, quit).
 - **Controller**: works out of the box (VotV itself only reads keyboard and mouse). Settings has on/off, look speed

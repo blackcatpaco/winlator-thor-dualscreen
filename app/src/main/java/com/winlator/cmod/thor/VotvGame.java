@@ -289,7 +289,7 @@ public final class VotvGame {
         // Diagnostic log: Wine errors, exceptions (with addresses) and DLL load addresses, so a crash
         // can be traced to a module. Written with the rest of the game's output by Winlator's logger.
         env = removeEnv(env, "WINEDEBUG");
-        boolean diag = get(S_DIAG, 1) == 1;
+        boolean diag = get(S_DIAG, 0) == 1;
         if (diag) env += " WINEDEBUG=-all,err+all,+seh,+loaddll";
         prefs.edit().putBoolean("enable_winlator_logs", diag).apply();
         // Panel link: Wine has its own dwmapi, so UE4SS's proxy dll must be preferred explicitly.
@@ -382,7 +382,8 @@ public final class VotvGame {
             default:
                 a.append("-dx11");
                 // The game ships PCD3D_ES31 shaders: Unreal's mobile renderer on DX11, far lighter on an Adreno.
-                if (get(S_RENDER, 0) == 1) a.append(" -featureleveles31");
+                // The Lite renderer (-featureleveles31) draws one texture over the whole screen under DXVK
+                // on the Thor (user test 2026-12-15), so it is no longer offered.
         }
         // Render at the same size as the X screen, so Unreal never tries a display mode change.
         String[] wh = RES[get(S_RES, 1)].split("x");
@@ -414,8 +415,7 @@ public final class VotvGame {
                     if (get(S_API, 0) != 2) { e.putInt(S_API, 2); what = "Graphics API set to Vulkan"; }
                     break;
                 case 2:
-                    e.putInt(S_API, 0).putInt(S_RENDER, 1);
-                    what = "DirectX 11 with the Lite renderer";
+                    if (get(S_API, 0) != 0) { e.putInt(S_API, 0); what = "Graphics API set back to DirectX 11"; }
                     break;
                 case 3:
                     if (!prefs.getString(S_DRIVER, "").isEmpty()) { e.putString(S_DRIVER, ""); what = "GPU driver set back to Default"; }
