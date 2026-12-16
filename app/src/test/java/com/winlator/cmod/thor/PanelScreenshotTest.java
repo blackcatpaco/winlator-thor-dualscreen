@@ -57,12 +57,22 @@ public class PanelScreenshotTest {
         ready.invoke(sf.get(panel));
         Method showTab = VotvPanel.class.getDeclaredMethod("showTab", int.class);
         showTab.setAccessible(true);
-        String[] names = {"0-download", "1-coords", "2-map", "3-base", "4-kit", "5-game"};
+        String[] names = {"0-stolas", "2-map", "3-base", "4-kit", "5-game"};
         for (int i = 0; i < names.length; i++) {
             showTab.invoke(panel, i);
             ShadowLooper.idleMainLooper();
-            if (liveData) injectLive(panel);
+            if (liveData) injectLive(panel, null);
             shot(root, new File(out, names[i] + ".png"));
+        }
+        // PortaSTOLAS: each console page, as it comes up when the player walks up to that console
+        showTab.invoke(panel, 0);
+        Field st = VotvPanel.class.getDeclaredField("stolas");
+        st.setAccessible(true);
+        for (String id : PortaStolas.IDS) {
+            if (liveData) injectLive(panel, id);
+            else ((PortaStolas) st.get(panel)).showConsole(id);
+            ShadowLooper.idleMainLooper();
+            shot(root, new File(out, "stolas-" + id + ".png"));
         }
         Method atv = VotvPanel.class.getDeclaredMethod("atvPage");
         atv.setAccessible(true);
@@ -73,11 +83,14 @@ public class PanelScreenshotTest {
         panel.onDetach();
     }
 
-    private static void injectLive(VotvPanel panel) throws Exception {
-        JSONObject s = new JSONObject("{\"mod\":1,\"tick\":42,\"ack\":3,\"game\":true,"
+    private static void injectLive(VotvPanel panel, String console) throws Exception {
+        JSONObject s = new JSONObject("{\"mod\":2,\"tick\":42,\"ack\":3,\"game\":true,"
+                + "\"console\":{" + (console == null ? "" : "\"at\":\"" + console + "\",\"dist\":120") + "},"
+                + "\"coords\":{\"cooldown\":0,\"log2\":\"<c>Initializing quick scan...</>\\nPinging... Status: [FINE]\"},"
+                + "\"playback\":{\"active\":true,\"volume\":7,\"index\":2,\"text\":\"Signal 12: radio burst, sector C\"},"
                 + "\"log\":[\"1 pong\",\"2 dump.txt written (812 lines)\"],"
-                + "\"download\":{\"active\":true,\"progress\":0.42,\"fr\":1.5,\"po\":-3,\"frOffset\":0.1,\"poOffset\":-0.25,\"frFilter\":true,\"detect\":0.8},"
-                + "\"process\":{\"active\":false},\"power\":{\"total\":100,\"used\":41,\"ratio\":0.41,\"brokenServers\":1},"
+                + "\"download\":{\"active\":true,\"progress\":0.42,\"fr\":1.5,\"po\":-3,\"frOffset\":0.1,\"poOffset\":-0.25,\"frFilter\":true,\"detect\":0.8,\"frSpeed\":100,\"poSpeed\":-5,\"polarityDir\":2},"
+                + "\"process\":{\"active\":true,\"progress\":0.62,\"level\":2},\"power\":{\"total\":100,\"used\":41,\"ratio\":0.41,\"brokenServers\":1},"
                 + "\"save\":{\"points\":1234},\"clock\":{\"hour\":21,\"minute\":7,\"dayNum\":3,\"rain\":true},"
                 + "\"player\":{\"x\":0,\"y\":0,\"yaw\":45},\"dishes\":[]}");
         Field f = VotvPanel.class.getDeclaredField("linkListener");

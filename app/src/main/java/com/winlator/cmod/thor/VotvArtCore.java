@@ -12,6 +12,8 @@ final class VotvArtCore {
     }
 
     static final String PAK_NAME = "VotV-WindowsNoEditor.pak";
+    /** Images the panel needs; if one is missing after an update or a failed read, extraction runs again. */
+    static final String[] KEY_IMAGES = {"map_topo", "red_button", "plate_1", "plate_100"};
     private static final String[][] FONTS = {
             {"FSEX300.ttf", "/content/main/fsex300.ufont"},
             {"ShareTechMono.ttf", "/content/main/sharetechmono-regular.ufont"},
@@ -44,7 +46,10 @@ final class VotvArtCore {
                 if (red != null) { sink.image("red_button", red); n++; }
             }
             VotvRestyle.Img hm = texture(pak, "/textures/misc/heightmap2", sink);
-            if (hm != null) { sink.image("map_topo", VotvRestyle.topo(hm)); n++; }
+            if (hm != null) {
+                try { sink.image("map_topo", VotvRestyle.topo(hm)); n++; }
+                catch (Exception | OutOfMemoryError e) { sink.log("map_topo: " + e); }
+            }
         }
         return n;
     }
@@ -57,7 +62,8 @@ final class VotvArtCore {
             byte[] ubulk = ubulkKey != null ? pak.readFile(ubulkKey) : null;
             VotvTexture t = VotvTexture.decode(pak.readFile(uexp), ubulk);
             return new VotvRestyle.Img(t.width, t.height, t.argb);
-        } catch (Exception e) {
+        } catch (Exception | OutOfMemoryError e) {
+            // a big texture can run out of memory while the game is loading; skip it, retry next launch
             sink.log(base + ": " + e);
             return null;
         }

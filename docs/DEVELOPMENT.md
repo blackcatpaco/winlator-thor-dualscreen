@@ -24,8 +24,16 @@ The APK is signed with its own key and uses Ludashi's package name, so uninstall
 (back up your containers).
 
 ## Voices of the Void panel
-Pages: DOWNLOAD (frequency/polarity knobs: hold E + mouse wheel), COORDS, MAP (dish sites, CALIBRATE types
+Pages: STOLAS (PortaSTOLAS, below), MAP (dish sites, CALIBRATE types
 `sd.cal <dish>`), BASE (console macros, daily jobs, notepad), KIT (hotbar, actions, trackpad, keyboard, ATV mode), GAME (credits, quit).
+
+**PortaSTOLAS** (`thor/PortaStolas.java`, `StolasJoystick.java`, `StolasLook.java`): one wood-grain page per desk
+console: Coordinates (eight-way joystick holding W/A/S/D), Downloading (six knobs, one per in-game knob),
+Playback and Processing. With the game link on, ThorLink reports `console.at` (which console the player faces,
+from the desk's own component positions) and the page comes up by itself (AUTO key, pref `votv_stolas_auto`).
+Download knobs then call the desk's `addFilterParam` directly (`knob FF1|FF10|FF100|PF1|PF5|PF15 ±1`); other
+buttons are pressed by turning the view onto them (`aim <component>`), tapping E, and turning back (`unaim`).
+Without the link every control falls back to plain E / E + wheel with the player aiming.
 
 **No game files are included in this repository or the APK.** The launcher links to the creator's
 page, [mrdrnose.itch.io/votv](https://mrdrnose.itch.io/votv), and asks for your own copy of the game. It then reads
