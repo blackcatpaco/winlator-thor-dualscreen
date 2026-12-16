@@ -421,7 +421,7 @@ final class VotvTheme {
             c.drawRoundRect(f, rad, rad, p);
             // indicator lamp
             p.setStyle(Paint.Style.FILL);
-            float lx = f.centerX(), ly = f.bottom - px(10);
+            float lx = f.centerX(), ly = f.bottom - px(17);
             p.setColor(Color.parseColor("#0a0a0a"));
             c.drawCircle(lx, ly, px(6), p);
             p.setColor(on ? AMBER : Color.parseColor("#3a2a12"));
