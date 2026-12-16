@@ -45,7 +45,7 @@ public final class VotvGame {
     static final String S_RES = "votv_res", S_FPS = "votv_fps", S_API = "votv_api", S_CPU = "votv_cpu",
             S_DRIVER = "votv_driver", S_HUD = "votv_hud", S_ASYNC = "votv_async",
             S_RENDER = "votv_render", S_AUTOFIX = "votv_autofix", S_DIAG = "votv_diag",
-            S_AUDIO = "votv_audio";
+            S_AUDIO = "votv_audio", S_DISPLAY = "votv_display";
     static final String PREF_FIX_STEP = "votv_fix_step", PREF_CRASH_SEEN = "votv_crash_seen";
     static final String PREF_SAVE_FIX = "votv_save_fix";
     static final String[] RES = {"960x540", "1280x720", "1600x900", "1920x1080"};
@@ -58,6 +58,7 @@ public final class VotvGame {
     static final String[] RENDER = {"Full", "Lite"};
     static final String[] AUDIO = {"PulseAudio", "Direct"};
     static final String[] LOOK = {"Slow", "Normal", "Fast"};
+    static final String[] DISPLAY = {"Standard", "DisplayX", "DisplayX+"};
 
     final Context ctx;
     final SharedPreferences prefs;
@@ -260,6 +261,17 @@ public final class VotvGame {
         // Thor AudioFlinger ran out of tracks (status -12); Wine's DirectSound then crashed on the failed
         // reopen. PulseAudio keeps a single Android stream and mixes the game's streams itself.
         c.setAudioDriver(get(S_AUDIO, 0) == 0 ? "pulse-audio-gn" : "alsa-oboe");
+
+        // How finished frames get from the game to the screen. Standard: the X server's own Vulkan
+        // compositor. DisplayX / DisplayX+: Ludashi's direct swapchain bridge, which hands the game's
+        // images to the compositor without the X11 copy. User test: 15 FPS even on the main menu with
+        // the GPU mostly idle, which points at this path.
+        int display = get(S_DISPLAY, 0);
+        c.setUseDisplayX(display >= 1);
+        c.setTrueDisplayX(display == 2);
+        c.setSurfaceFormat(display >= 1 ? "rgba8" : "bgra8");
+        c.setDisplayXPerformanceMode(true);
+        c.setRendererPresentMode("mailbox");
 
         String driver = prefs.getString(S_DRIVER, "");
         c.setGraphicsDriverConfig(setKey(c.getGraphicsDriverConfig(), ";", "version", driver));
