@@ -453,7 +453,9 @@ public final class VotvGame {
         if (c == null) throw new IllegalStateException("The game isn't set up yet.");
         applySettings(c);
         ensureGameDriveMapped(c, gameDir());
-        String saveFix = VotvSaveFix.apply(VotvReport.savedDir(c));
+        // The below-100% render scale hang was found under DX11 (DXVK). On Vulkan the player runs a
+        // lowered scale on the Thor as their main performance setting (2026-12-16), so leave it alone there.
+        String saveFix = get(S_API, 0) == 0 ? VotvSaveFix.apply(VotvReport.savedDir(c)) : null;
         if (saveFix != null) prefs.edit().putString(PREF_SAVE_FIX, saveFix).apply();
         File exe = new File(gameDir(), SHIPPING_EXE);
         File desktop = new File(ctx.getFilesDir(), "votv.desktop");
