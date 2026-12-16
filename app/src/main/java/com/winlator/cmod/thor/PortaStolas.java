@@ -122,8 +122,6 @@ final class PortaStolas {
         View stripes = new View(ctx);
         stripes.setBackground(look.stripes());
         badge.addView(stripes, new LinearLayout.LayoutParams(t.px(250), t.px(16)));
-        status = t.textExact("", 15, 0xff5a4630, t.mono);
-        badge.addView(status);
         add(h, badge, 0).setMinimumWidth(t.px(270));
 
         for (int i = 0; i < IDS.length; i++) {
@@ -297,12 +295,11 @@ final class PortaStolas {
                 if (r != right) ctl.input.key(XKeycode.KEY_D, right);
                 u = up; d = down; l = left; r = right;
             }
-            @Override public void onFire(boolean down) { ctl.input.key(XKeycode.KEY_ENTER, down); }
         });
         add(left, stick, 1);
 
         LinearLayout right = add(page, col(t.px(14)), 1);
-        String hint = "PUSH THE STICK TO STEER THE CURSOR.\nRED BUTTON PINGS. SCAN SHOWS SIGNALS.";
+        String hint = "PUSH THE STICK TO STEER THE CURSOR.\nPING THE SIGNAL. SCAN SHOWS WHERE THEY ARE.";
         TextView log = add(right, look.led(hint, 21), 0);
         log.setMinLines(4);
         live.add(s -> {

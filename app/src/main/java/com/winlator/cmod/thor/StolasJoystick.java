@@ -16,15 +16,13 @@ import android.view.View;
 import android.view.animation.OvershootInterpolator;
 
 /**
- * An old eight-way arcade joystick seen from above: black wedge base, red fire button in the corner,
- * rubber boot and a stick that leans the way you push it. Pushing it holds W/A/S/D (two at once on the
- * diagonals); the fire button is its own key.
+ * An old eight-way arcade joystick seen from above: black wedge base, rubber boot and a stick that
+ * leans the way you push it. Pushing it holds W/A/S/D (two at once on the diagonals).
  */
 class StolasJoystick extends View {
     interface Listener {
         /** Called whenever the held direction changes; all false when the stick is let go. */
         void onDirection(boolean up, boolean down, boolean left, boolean right);
-        void onFire(boolean down);
     }
 
     private static final float DEAD = 0.22f;   // of the throw: no direction inside this
@@ -32,29 +30,25 @@ class StolasJoystick extends View {
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
     private Listener listener;
-    private String fireLabel = "PING";
 
     // stick lean, -1..1 on each axis (drawn), and the held 8-way sector (-1 = centred)
     private float sx, sy;
     private int sector = -1;
-    private boolean fireDown;
-    private int stickPointer = -1, firePointer = -1;
+    private int stickPointer = -1;
     private ValueAnimator spring;
 
     // geometry, set in onSizeChanged
-    private float cx, cy, half, throwR, fireX, fireY, fireR;
+    private float cx, cy, half, throwR;
     private Shader baseShader, topShader, bootShader;
 
     StolasJoystick(Context ctx, VotvTheme t) {
         super(ctx);
         this.t = t;
         setClickable(true);
-        setContentDescription("Joystick: push to move the cursor, red button to ping");
+        setContentDescription("Joystick: push to move the cursor");
     }
 
     void setListener(Listener l) { listener = l; }
-
-    void setFireLabel(String s) { fireLabel = s; invalidate(); }
 
     @Override protected void onMeasure(int w, int h) {
         int ws = MeasureSpec.getSize(w), hs = MeasureSpec.getSize(h);
@@ -70,9 +64,6 @@ class StolasJoystick extends View {
         cx = w / 2f;
         cy = h / 2f;
         throwR = half * 0.30f;
-        fireR = half * 0.15f;
-        fireX = cx - half * 0.68f;
-        fireY = cy - half * 0.68f;
         baseShader = new LinearGradient(0, cy - half, 0, cy + half, 0xff3a3633, 0xff0d0c0b, Shader.TileMode.CLAMP);
         topShader = new LinearGradient(0, cy - half, 0, cy + half, 0xff2c2926, 0xff141210, Shader.TileMode.CLAMP);
         bootShader = new RadialGradient(cx, cy - half * 0.05f, half * 0.36f,
@@ -90,10 +81,7 @@ class StolasJoystick extends View {
             case MotionEvent.ACTION_POINTER_DOWN: {
                 float x = e.getX(idx), y = e.getY(idx);
                 getParent().requestDisallowInterceptTouchEvent(true);
-                if (firePointer < 0 && Math.hypot(x - fireX, y - fireY) < fireR * 1.5f) {
-                    firePointer = id;
-                    setFire(true);
-                } else if (stickPointer < 0) {
+                if (stickPointer < 0) {
                     stickPointer = id;
                     if (spring != null) spring.cancel();
                     lean(x, y);
@@ -109,7 +97,6 @@ class StolasJoystick extends View {
             case MotionEvent.ACTION_POINTER_UP:
             case MotionEvent.ACTION_CANCEL: {
                 boolean all = e.getActionMasked() != MotionEvent.ACTION_POINTER_UP;
-                if (all || id == firePointer) { if (firePointer >= 0) setFire(false); firePointer = -1; }
                 if (all || id == stickPointer) { if (stickPointer >= 0) letGo(); stickPointer = -1; }
                 return true;
             }
@@ -162,19 +149,11 @@ class StolasJoystick extends View {
         listener.onDirection(up, down, left, right);
     }
 
-    private void setFire(boolean down) {
-        fireDown = down;
-        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-        if (listener != null) listener.onFire(down);
-        invalidate();
-    }
-
     /** Lets go of everything, e.g. when the page is closed mid-push. */
     void release() {
         if (spring != null) spring.cancel();
         if (sector != -1) { sector = -1; fireDirection(); }
-        if (fireDown) { fireDown = false; if (listener != null) listener.onFire(false); }
-        stickPointer = firePointer = -1;
+        stickPointer = -1;
         sx = sy = 0;
         invalidate();
     }
@@ -243,7 +222,7 @@ class StolasJoystick extends View {
         c.drawText("STOLAS-CX", base.right - bev * 1.2f, base.bottom - bev * 0.25f, p);
         p.setTextAlign(Paint.Align.LEFT);
 
-        drawFire(c);
+        t.screw(c, p, base.left + bev * 1.6f, base.top + bev * 1.6f, sr, 55);
 
         // rubber boot: ridged dome that squashes toward the lean
         float leanX = sx * half * 0.05f, leanY = sy * half * 0.05f;
@@ -294,34 +273,6 @@ class StolasJoystick extends View {
         c.drawCircle(kx, ky, knobR * 0.62f, p);
         p.setColor(0xff000000);
         c.drawCircle(kx, ky, knobR, p);
-    }
-
-    private void drawFire(Canvas c) {
-        float press = fireDown ? t.px(3) : 0;
-        p.setStyle(Paint.Style.FILL);
-        // collar
-        p.setColor(0xff070606);
-        c.drawCircle(fireX, fireY + t.px(3), fireR * 1.22f, p);
-        p.setColor(0x99000000);
-        c.drawCircle(fireX + t.px(2), fireY + t.px(6), fireR, p);
-        // red dome
-        p.setShader(new RadialGradient(fireX - fireR * 0.35f, fireY - fireR * 0.4f + press, fireR * 1.4f,
-                new int[]{fireDown ? 0xffff8a70 : 0xffff6a50, 0xffd2261a, 0xff6e0c08}, new float[]{0f, 0.5f, 1f},
-                Shader.TileMode.CLAMP));
-        c.drawCircle(fireX, fireY + press, fireR, p);
-        p.setShader(null);
-        p.setColor(0x66ffffff);
-        c.drawOval(fireX - fireR * 0.55f, fireY - fireR * 0.7f + press, fireX - fireR * 0.05f, fireY - fireR * 0.35f + press, p);
-        if (fireDown) {
-            p.setColor(0x40ff4a30);
-            c.drawCircle(fireX, fireY + press, fireR * 1.5f, p);
-        }
-        p.setTypeface(t.mono);
-        p.setTextAlign(Paint.Align.CENTER);
-        p.setTextSize(half * 0.075f);
-        p.setColor(0xffd8cfb4);
-        c.drawText(fireLabel, fireX, fireY + fireR * 1.25f + half * 0.09f, p);
-        p.setTextAlign(Paint.Align.LEFT);
     }
 
     @Override protected void onDetachedFromWindow() {

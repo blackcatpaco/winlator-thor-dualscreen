@@ -28,7 +28,7 @@ Pages: STOLAS (PortaSTOLAS, below), MAP (dish sites, CALIBRATE types
 `sd.cal <dish>`), BASE (console macros, daily jobs, notepad), KIT (hotbar, actions, trackpad, keyboard, ATV mode), GAME (credits, quit).
 
 **PortaSTOLAS** (`thor/PortaStolas.java`, `StolasJoystick.java`, `StolasLook.java`): one wood-grain page per desk
-console: Coordinates (eight-way joystick holding W/A/S/D, fire = Enter), Downloading (six knobs, one per in-game knob),
+console: Coordinates (eight-way joystick holding W/A/S/D), Downloading (six knobs, one per in-game knob),
 Playback and Processing. With the game link on, ThorLink reports `console.at` (which console the player faces,
 from the desk's own component positions) and the page comes up by itself (AUTO key, pref `votv_stolas_auto`).
 Download knobs then call the desk's `addFilterParam` directly (`knob FF1|FF10|FF100|PF1|PF5|PF15 ±1`); other
