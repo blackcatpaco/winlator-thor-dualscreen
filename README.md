@@ -54,6 +54,11 @@ The app uses Winlator Ludashi's package name with a different signature, so unin
 
   Buttons go by Android's names (A, B, X, Y), so with the Thor's "XBox Style" toggle on they match the Xbox
   positions.
+
+  **Button prompts** (on with the controller): the game's hints name these buttons instead of keys, so
+  "Grab - Press E" reads "Grab - Press X". This adds UE4SS (open source) and a small mod to your game folder;
+  turning it off, or turning the controller off, removes them. Keys with no button keep their keyboard names, and
+  the keybinds menu still shows keyboard keys. After a crash it switches itself off, like the game link.
 - **Crash reports**: SAVE CRASH REPORT writes a zip with Unreal's logs to `Download/VotV-Thor`.
 
 ## Status

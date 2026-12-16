@@ -40,6 +40,9 @@ public final class ThorLink {
     static final String ASSET_UE4SS = "thor/link/ue4ss.zip";
     static final String ASSET_MOD = "thor/link/ThorLink";
     static final String MOD_NAME = "ThorLink";
+    /** Second mod: controller buttons in the game's key prompts (VotvGamepad.PREF_PROMPTS). */
+    static final String ASSET_BUTTONS = "thor/link/ThorButtons";
+    static final String BUTTONS_NAME = "ThorButtons";
     static final String MARKER = "thorlink-installed-ue4ss.txt";
     static final String DLL_OVERRIDE = "dwmapi=n,b";
 
@@ -60,9 +63,17 @@ public final class ThorLink {
      * null when the link was already off.
      */
     static String offAfterCrash(Context ctx) {
-        if (!isEnabled(ctx)) return null;
-        setEnabled(ctx, false);
-        return "Game link turned off (you can turn it back on in Settings)";
+        boolean link = isEnabled(ctx), prompts = VotvGamepad.promptsEnabled(ctx);
+        if (!link && !prompts) return null;
+        if (link) setEnabled(ctx, false);
+        if (prompts) PreferenceManager.getDefaultSharedPreferences(ctx).edit().putInt(VotvGamepad.PREF_PROMPTS, 0).apply();
+        String what = link && prompts ? "Game link and button prompts" : link ? "Game link" : "Button prompts";
+        return what + " turned off (you can turn " + (link && prompts ? "them" : "it") + " back on in Settings)";
+    }
+
+    /** UE4SS is needed for the game link or for controller button prompts. */
+    public static boolean needsLoader(Context ctx) {
+        return isEnabled(ctx) || VotvGamepad.promptsEnabled(ctx);
     }
 
     static File win64(File gameDir) {
@@ -98,7 +109,7 @@ public final class ThorLink {
         File game = new VotvGame(ctx).gameDir();
         if (game == null) return "No game folder.";
         try {
-            if (isEnabled(ctx)) return install(ctx, game);
+            if (needsLoader(ctx)) return install(ctx, game, isEnabled(ctx), VotvGamepad.promptsEnabled(ctx));
             uninstall(game);
             return null;
         } catch (Exception e) {
@@ -106,7 +117,7 @@ public final class ThorLink {
         }
     }
 
-    static String install(Context ctx, File game) throws IOException {
+    static String install(Context ctx, File game, boolean link, boolean prompts) throws IOException {
         File w = win64(game);
         if (!w.isDirectory()) throw new IOException("Win64 folder not found");
         if (!hasLoader(game)) {
@@ -117,19 +128,40 @@ public final class ThorLink {
                             + ". Turn the panel link off in the launcher to remove it.\n").getBytes(StandardCharsets.UTF_8));
             quietSettings(ue4ssHome(game));
         }
-        File mod = new File(ue4ssHome(game), "Mods/" + MOD_NAME);
-        copyAssetDir(ctx.getAssets(), ASSET_MOD, mod);
-        File link = new File(mod, "link");
-        if (!link.isDirectory() && !link.mkdirs()) throw new IOException("can't create " + link);
-        // A fresh session: no stale commands or state from the last run.
-        new File(link, "cmd.txt").delete();
-        new File(link, "state.json").delete();
+        File mods = new File(ue4ssHome(game), "Mods");
+        File mod = new File(mods, MOD_NAME);
+        if (link) {
+            copyAssetDir(ctx.getAssets(), ASSET_MOD, mod);
+            File dir = new File(mod, "link");
+            if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("can't create " + dir);
+            // A fresh session: no stale commands or state from the last run.
+            new File(dir, "cmd.txt").delete();
+            new File(dir, "state.json").delete();
+        } else {
+            deleteTree(mod);
+        }
+        File buttons = new File(mods, BUTTONS_NAME);
+        if (prompts) {
+            copyAssetDir(ctx.getAssets(), ASSET_BUTTONS, buttons);
+            Files.write(new File(buttons, "buttons.txt").toPath(), buttonsFile().getBytes(StandardCharsets.UTF_8));
+        } else {
+            deleteTree(buttons);
+        }
         return null;
+    }
+
+    /** The controller layout as the ThorButtons mod reads it: "UE key name<TAB>label" lines. */
+    static String buttonsFile() {
+        StringBuilder sb = new StringBuilder("# Written by the VotV Dual Screen launcher from its controller layout.\n");
+        for (java.util.Map.Entry<String, String> e : VotvGamepad.promptLabels().entrySet())
+            sb.append(e.getKey()).append('\t').append(e.getValue()).append('\n');
+        return sb.toString();
     }
 
     static void uninstall(File game) {
         File home = ue4ssHome(game);
         deleteTree(new File(home, "Mods/" + MOD_NAME));
+        deleteTree(new File(home, "Mods/" + BUTTONS_NAME));
         File w = win64(game);
         File marker = new File(w, MARKER);
         if (!marker.isFile()) return;   // the player's own UE4SS: leave it alone

@@ -35,6 +35,49 @@ public final class VotvGamepad {
     public static final String PREF_ENABLED = "votv_pad";
     public static final String PREF_LOOK = "votv_pad_look";
     public static final String PREF_INVERT = "votv_pad_invert";
+    /** Show these buttons in the game's key prompts (needs UE4SS, see ThorLink). */
+    public static final String PREF_PROMPTS = "votv_pad_prompts";
+
+    /** A button, the game key it sends (Unreal key name) and how prompts name it. */
+    static final class Control {
+        final String label; final int keycode; final String key;
+        Control(String label, int keycode, String key) { this.label = label; this.keycode = keycode; this.key = key; }
+    }
+
+    /** The button layout. Input and the in-game prompts both come from this table. */
+    static final Control[] BUTTONS = {
+            new Control("A", KeyEvent.KEYCODE_BUTTON_A, "SpaceBar"),
+            new Control("B", KeyEvent.KEYCODE_BUTTON_B, "LeftControl"),
+            new Control("X", KeyEvent.KEYCODE_BUTTON_X, "E"),
+            new Control("Y", KeyEvent.KEYCODE_BUTTON_Y, "F"),
+            new Control("LB", KeyEvent.KEYCODE_BUTTON_L1, "R"),
+            new Control("RB", KeyEvent.KEYCODE_BUTTON_R1, "LeftAlt"),
+            new Control("LT", KeyEvent.KEYCODE_BUTTON_L2, "RightMouseButton"),
+            new Control("RT", KeyEvent.KEYCODE_BUTTON_R2, "LeftMouseButton"),
+            new Control("R3", KeyEvent.KEYCODE_BUTTON_THUMBR, "X"),
+            new Control("Select", KeyEvent.KEYCODE_BUTTON_SELECT, "Escape"),
+            new Control("Start", KeyEvent.KEYCODE_BUTTON_START, "Tab"),
+            new Control("D-pad Up", KeyEvent.KEYCODE_DPAD_UP, "MouseScrollUp"),
+            new Control("D-pad Down", KeyEvent.KEYCODE_DPAD_DOWN, "MouseScrollDown"),
+            new Control("D-pad Left", KeyEvent.KEYCODE_DPAD_LEFT, "T"),
+            new Control("D-pad Right", KeyEvent.KEYCODE_DPAD_RIGHT, "G"),
+    };
+
+    /** Unreal key name -> button label, for the ThorButtons mod's buttons.txt. */
+    public static java.util.LinkedHashMap<String, String> promptLabels() {
+        java.util.LinkedHashMap<String, String> m = new java.util.LinkedHashMap<>();
+        for (Control c : BUTTONS) m.put(c.key, c.label);
+        m.put("LeftShift", "L3");
+        for (String k : new String[]{"W", "A", "S", "D"}) m.put(k, "LS");
+        return m;
+    }
+
+    /** True when the game should show controller buttons in its prompts. */
+    public static boolean promptsEnabled(Context ctx) {
+        SharedPreferences p = PreferenceManager.getDefaultSharedPreferences(ctx);
+        return p.getInt(PREF_ENABLED, 1) == 1 && p.getInt(PREF_PROMPTS, 1) == 1;
+    }
+
     /** Look speed in pixels per frame at full stick, for Slow / Normal / Fast. */
     private static final float[] LOOK_SPEED = {9f, 16f, 26f};
 
@@ -75,21 +118,12 @@ public final class VotvGamepad {
     public VotvGamepad(Context ctx, XServer xServer) {
         input = new InputBridge(xServer);
         prefs = PreferenceManager.getDefaultSharedPreferences(ctx);
-        buttons.put(KeyEvent.KEYCODE_BUTTON_A, jump);
-        buttons.put(KeyEvent.KEYCODE_BUTTON_B, crouch);
-        buttons.put(KeyEvent.KEYCODE_BUTTON_X, use);
-        buttons.put(KeyEvent.KEYCODE_BUTTON_Y, flashlight);
-        buttons.put(KeyEvent.KEYCODE_BUTTON_L1, drop);
-        buttons.put(KeyEvent.KEYCODE_BUTTON_R1, equipment);
-        buttons.put(KeyEvent.KEYCODE_BUTTON_L2, rmb);
-        buttons.put(KeyEvent.KEYCODE_BUTTON_R2, lmb);
-        buttons.put(KeyEvent.KEYCODE_BUTTON_THUMBR, zoom);
-        buttons.put(KeyEvent.KEYCODE_BUTTON_SELECT, pause);
-        buttons.put(KeyEvent.KEYCODE_BUTTON_START, inventory);
-        buttons.put(KeyEvent.KEYCODE_DPAD_UP, wheelUp);
-        buttons.put(KeyEvent.KEYCODE_DPAD_DOWN, wheelDown);
-        buttons.put(KeyEvent.KEYCODE_DPAD_LEFT, offhand);
-        buttons.put(KeyEvent.KEYCODE_DPAD_RIGHT, highlight);
+        HashMap<String, Out> byKey = new HashMap<>();
+        Out[] all = allOuts();
+        String[] names = {"SpaceBar", "LeftControl", "E", "F", "R", "LeftAlt", "T", "G", "Escape", "Tab", "X",
+                "LeftShift", "W", "S", "A", "D", "LeftMouseButton", "RightMouseButton", "MouseScrollUp", "MouseScrollDown"};
+        for (int i = 0; i < all.length; i++) byKey.put(names[i], all[i]);
+        for (Control c : BUTTONS) buttons.put(c.keycode, byKey.get(c.key));
     }
 
     public static boolean isEnabled(Context ctx) {
@@ -136,14 +170,14 @@ public final class VotvGamepad {
 
         float lt = Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE));
         float rt = Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS));
-        trigger(rmb, "LT", lt);
-        trigger(lmb, "RT", rt);
+        trigger(buttons.get(KeyEvent.KEYCODE_BUTTON_L2), "LT", lt);
+        trigger(buttons.get(KeyEvent.KEYCODE_BUTTON_R2), "RT", rt);
 
         float hx = e.getAxisValue(MotionEvent.AXIS_HAT_X), hy = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
-        set(wheelUp, "HU", hy < -0.5f);
-        set(wheelDown, "HD", hy > 0.5f);
-        set(offhand, "HL", hx < -0.5f);
-        set(highlight, "HR", hx > 0.5f);
+        set(buttons.get(KeyEvent.KEYCODE_DPAD_UP), "HU", hy < -0.5f);
+        set(buttons.get(KeyEvent.KEYCODE_DPAD_DOWN), "HD", hy > 0.5f);
+        set(buttons.get(KeyEvent.KEYCODE_DPAD_LEFT), "HL", hx < -0.5f);
+        set(buttons.get(KeyEvent.KEYCODE_DPAD_RIGHT), "HR", hx > 0.5f);
         return true;
     }
 

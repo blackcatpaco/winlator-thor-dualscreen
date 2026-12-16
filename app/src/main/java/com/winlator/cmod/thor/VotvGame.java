@@ -293,7 +293,7 @@ public final class VotvGame {
         if (diag) env += " WINEDEBUG=-all,err+all,+seh,+loaddll";
         prefs.edit().putBoolean("enable_winlator_logs", diag).apply();
         // Panel link: Wine has its own dwmapi, so UE4SS's proxy dll must be preferred explicitly.
-        env = ThorLink.envWithOverride(env.trim(), ThorLink.isEnabled(ctx) && hasGame() && ThorLink.hasLoader(gameDir()));
+        env = ThorLink.envWithOverride(env.trim(), ThorLink.needsLoader(ctx) && hasGame() && ThorLink.hasLoader(gameDir()));
         c.setEnvVars(env.trim());
         c.saveData();
     }
