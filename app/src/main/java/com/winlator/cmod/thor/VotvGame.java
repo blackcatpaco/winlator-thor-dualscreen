@@ -44,7 +44,8 @@ public final class VotvGame {
     // ---- performance settings (stored in prefs, applied to the container before each launch)
     static final String S_RES = "votv_res", S_FPS = "votv_fps", S_API = "votv_api", S_CPU = "votv_cpu",
             S_DRIVER = "votv_driver", S_HUD = "votv_hud", S_ASYNC = "votv_async",
-            S_RENDER = "votv_render", S_AUTOFIX = "votv_autofix", S_DIAG = "votv_diag";
+            S_RENDER = "votv_render", S_AUTOFIX = "votv_autofix", S_DIAG = "votv_diag",
+            S_AUDIO = "votv_audio";
     static final String PREF_FIX_STEP = "votv_fix_step", PREF_CRASH_SEEN = "votv_crash_seen";
     static final String PREF_SAVE_FIX = "votv_save_fix";
     static final String[] RES = {"960x540", "1280x720", "1600x900", "1920x1080"};
@@ -55,6 +56,7 @@ public final class VotvGame {
     static final String[] ONOFF = {"Off", "On"};
     /** Full = Unreal's normal PC renderer. Lite = the game's cooked ES3.1 (mobile) renderer, DX11 only. */
     static final String[] RENDER = {"Full", "Lite"};
+    static final String[] AUDIO = {"PulseAudio", "Direct"};
 
     final Context ctx;
     final SharedPreferences prefs;
@@ -252,6 +254,12 @@ public final class VotvGame {
         dx = setKey(dx, ",", "vkd3dVersion", get(S_API, 0) == 1 ? "2.14.1" : "None");
         c.setDXWrapperConfig(dx);
 
+        // Audio: Wine's ALSA path opens one Android AudioTrack per game sound stream and reopens them on
+        // every route change. VotV keeps many streams (XAudio2, DirectSound via RtAudio, CEF), and on the
+        // Thor AudioFlinger ran out of tracks (status -12); Wine's DirectSound then crashed on the failed
+        // reopen. PulseAudio keeps a single Android stream and mixes the game's streams itself.
+        c.setAudioDriver(get(S_AUDIO, 0) == 0 ? "pulse-audio-gn" : "alsa-oboe");
+
         String driver = prefs.getString(S_DRIVER, "");
         c.setGraphicsDriverConfig(setKey(c.getGraphicsDriverConfig(), ";", "version", driver));
 
@@ -353,6 +361,13 @@ public final class VotvGame {
 
     // ---------------------------------------------------------------- crash auto-fix
     /** One step of the fallback ladder: what to change after a crash, or null when out of ideas. */
+    /** After a crash inside the audio stack, switch to PulseAudio instead of walking the graphics ladder. */
+    String applyAudioFix() {
+        if (get(S_AUDIO, 0) == 0) return null;
+        prefs.edit().putInt(S_AUDIO, 0).apply();
+        return "Audio switched to PulseAudio (the crash was in the sound system)";
+    }
+
     String applyNextFix() {
         int step = prefs.getInt(PREF_FIX_STEP, 0);
         SharedPreferences.Editor e = prefs.edit();

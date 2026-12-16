@@ -6,7 +6,9 @@ import android.os.Environment;
 import com.winlator.cmod.container.Container;
 import com.winlator.cmod.xenvironment.ImageFs;
 
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileReader;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -46,6 +48,41 @@ final class VotvReport {
         if (newestCrash(c, since) != null) return true;
         File log = new File(savedDir(c), "Logs/VotV.log");
         return log.isFile() && log.lastModified() >= since && fatalLine(c) != null;
+    }
+
+    /**
+     * The Windows module the last fatal exception happened in, from Wine's +seh trace in Winlator's
+     * process log of the run that started at {@code since} (needs the Diagnostic log setting).
+     * Returns e.g. "DSOUND.dll", or null when unknown.
+     */
+    static String crashModule(long since) {
+        File[] logs = new File(com.winlator.cmod.SettingsFragment.DEFAULT_WINLATOR_PATH, "logs").listFiles();
+        File newest = null;
+        if (logs != null) for (File f : logs) {
+            if (f.isFile() && f.lastModified() >= since && (newest == null || f.lastModified() > newest.lastModified())) newest = f;
+        }
+        if (newest == null) return null;
+        String module = null;
+        boolean afterException = false;
+        try (BufferedReader r = new BufferedReader(new FileReader(newest))) {
+            String line;
+            while ((line = r.readLine()) != null) {
+                if (line.contains("backtrace: --- Exception 0xc")) { afterException = true; continue; }
+                if (afterException && line.contains("virtual_unwind backtrace:")) {
+                    int a = line.indexOf("L\""), b = a < 0 ? -1 : line.indexOf('"', a + 2);
+                    if (b > a) module = line.substring(a + 2, b);
+                    afterException = false;
+                }
+            }
+        } catch (IOException ignored) {}
+        return module;
+    }
+
+    static boolean isAudioModule(String module) {
+        if (module == null) return false;
+        String m = module.toLowerCase(Locale.ROOT);
+        return m.startsWith("dsound") || m.startsWith("xaudio") || m.startsWith("mmdevapi") || m.startsWith("audioses")
+                || m.startsWith("winealsa") || m.startsWith("winepulse") || m.startsWith("faudio") || m.startsWith("x3daudio");
     }
 
     /** Scans the end of VotV.log for Unreal's fatal error line. */
@@ -108,6 +145,9 @@ final class VotvReport {
             info.append("env: ").append(c.getEnvVars()).append('\n');
             String fatal = fatalLine(c);
             if (fatal != null) info.append("fatal: ").append(fatal).append('\n');
+            String module = crashModule(since0(game));
+            if (module != null) info.append("crash module: ").append(module).append('\n');
+            info.append("audio: ").append(c.getAudioDriver()).append('\n');
             String saveFix = game.prefs.getString(VotvGame.PREF_SAVE_FIX, null);
             if (saveFix != null) info.append("save fix: ").append(saveFix).append('\n');
             z.putNextEntry(new ZipEntry("launcher-settings.txt"));
@@ -174,5 +214,9 @@ final class VotvReport {
             while ((n = in.read(buf)) > 0) z.write(buf, 0, n);
         }
         z.closeEntry();
+    }
+
+    private static long since0(VotvGame game) {
+        return game.prefs.getLong(VotvGame.PREF_LAST_LAUNCH, 0);
     }
 }
