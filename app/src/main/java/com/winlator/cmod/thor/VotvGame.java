@@ -66,6 +66,12 @@ public final class VotvGame {
     VotvGame(Context ctx) {
         this.ctx = ctx.getApplicationContext();
         prefs = PreferenceManager.getDefaultSharedPreferences(ctx);
+        // Best tested setup on the Thor (user, 2026-12-16): Vulkan + DisplayX. Fresh installs start there;
+        // a choice the player already made is kept.
+        SharedPreferences.Editor first = prefs.edit();
+        if (!prefs.contains(S_API)) first.putInt(S_API, 2);
+        if (!prefs.contains(S_DISPLAY)) first.putInt(S_DISPLAY, 1);
+        first.apply();
     }
 
     // ---------------------------------------------------------------- game files
