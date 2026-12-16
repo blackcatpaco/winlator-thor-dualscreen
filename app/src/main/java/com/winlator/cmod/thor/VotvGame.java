@@ -57,6 +57,7 @@ public final class VotvGame {
     /** Full = Unreal's normal PC renderer. Lite = the game's cooked ES3.1 (mobile) renderer, DX11 only. */
     static final String[] RENDER = {"Full", "Lite"};
     static final String[] AUDIO = {"PulseAudio", "Direct"};
+    static final String[] LOOK = {"Slow", "Normal", "Fast"};
 
     final Context ctx;
     final SharedPreferences prefs;

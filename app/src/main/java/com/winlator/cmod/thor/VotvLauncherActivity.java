@@ -245,6 +245,9 @@ public class VotvLauncherActivity extends AppCompatActivity {
         dx11Rows.add(cycle(list, "Frame cap", "A cap keeps the device cooler and frame pacing even. DirectX 11 only.", VotvGame.S_FPS, VotvGame.FPS, 0));
         cycle(list, "Graphics API", "DirectX 11 is the safe choice. Vulkan can be faster, test it.", VotvGame.S_API, VotvGame.API, 0);
         dx11Rows.add(cycle(list, "Renderer", "Lite uses the game's mobile renderer: much faster, simpler lighting. DirectX 11 only.", VotvGame.S_RENDER, VotvGame.RENDER, 0));
+        cycle(list, "Controller", "Plays with the Thor's buttons and sticks. Layout is listed in the README.", VotvGamepad.PREF_ENABLED, VotvGame.ONOFF, 1);
+        cycle(list, "Look speed", "How fast the right stick turns the camera.", VotvGamepad.PREF_LOOK, VotvGame.LOOK, 1);
+        cycle(list, "Invert look", "Pushing the right stick up looks down.", VotvGamepad.PREF_INVERT, VotvGame.ONOFF, 0);
         cycle(list, "Audio", "PulseAudio is the stable choice. Direct has lower latency but crashed VotV on the Thor.", VotvGame.S_AUDIO, VotvGame.AUDIO, 0);
         cycle(list, "Auto-fix crashes", "After a crash, the next PLAY tries a safer setting.", VotvGame.S_AUTOFIX, VotvGame.ONOFF, 1);
         cycle(list, "Diagnostic log", "Records Wine and graphics errors for crash reports. Turn off once the game is stable.", VotvGame.S_DIAG, VotvGame.ONOFF, 1);

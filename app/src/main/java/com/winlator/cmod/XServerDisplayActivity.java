@@ -165,6 +165,7 @@ public class XServerDisplayActivity extends AppCompatActivity {
     private com.winlator.cmod.thor.BottomScreenController bottomScreenController;
     /** Launched from the Voices of the Void launcher: no Winlator menus, back asks to quit. */
     private boolean votvMode;
+    private com.winlator.cmod.thor.VotvGamepad votvGamepad;
     private XEnvironment environment;
     private DrawerLayout drawerLayout;
     private ContainerManager containerManager;
@@ -1191,6 +1192,7 @@ public class XServerDisplayActivity extends AppCompatActivity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+        if (!hasFocus && votvGamepad != null) votvGamepad.releaseAll();
 
         if (touchpadView == null) return;
         if (isSidebarOpen()) {
@@ -1622,6 +1624,10 @@ public class XServerDisplayActivity extends AppCompatActivity {
         touchpadView.setFocusableInTouchMode(true);
         rootView.addView(touchpadView);
         touchpadView.requestFocus();
+
+        // VotV has no controller support: map the gamepad to its keyboard/mouse controls.
+        if (votvMode && votvGamepad == null && com.winlator.cmod.thor.VotvGamepad.isEnabled(this))
+            votvGamepad = new com.winlator.cmod.thor.VotvGamepad(this, xServer);
 
         // AYN Thor: put the trackpad + hotkey panel on the bottom screen, if there is one.
         if (bottomScreenController == null && com.winlator.cmod.thor.BottomScreenController.isEnabled(this)) {
@@ -3451,6 +3457,8 @@ public class XServerDisplayActivity extends AppCompatActivity {
             touchpadView.requestPointerCapture();
         }
 
+        if (votvGamepad != null && votvGamepad.onMotionEvent(event)) return true;
+
         boolean handledByWinHandler = false;
         boolean handledByTouchpadView = false;
 
@@ -3494,6 +3502,7 @@ public class XServerDisplayActivity extends AppCompatActivity {
             return true;
         }
 
+        if (votvGamepad != null && votvGamepad.onKeyEvent(event)) return true;
         if (inputControlsView != null && inputControlsView.onKeyEvent(event)) return true;
         if (winHandler != null && winHandler.onKeyEvent(event)) return true;
         if (xServer != null && xServer.keyboard.onKeyEvent(event)) return true;

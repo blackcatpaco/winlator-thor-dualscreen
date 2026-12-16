@@ -38,6 +38,22 @@ The app uses Winlator Ludashi's package name with a different signature, so unin
   then Vulkan, then DX11 Lite, then the default driver, then 960x540.
 - **In game**: back asks before quitting. The bottom panel has tabs for DOWNLOAD, COORDS, MAP, BASE, KIT and GAME
   (credits, quit).
+- **Controller**: works out of the box (VotV itself only reads keyboard and mouse). Settings has on/off, look speed
+  and invert look.
+
+  | Control | Action | Control | Action |
+  |---|---|---|---|
+  | Left stick | Move (WASD) | Right stick | Look / move cursor |
+  | L3 (press left stick) | Sprint, toggles off when you stop | R3 | Zoom (X) |
+  | RT | Left mouse: grab, use, click | LT | Right mouse: rotate held object |
+  | A | Jump (Space) | B | Crouch (Ctrl) |
+  | X | Interact (E) | Y | Flashlight (F) |
+  | RB | Use equipment (Alt) | LB | Drop (R) |
+  | D-pad up / down | Scroll wheel | D-pad left / right | Offhand (T) / Highlight nearby (G) |
+  | Select | Pause (Esc) | Start | Inventory (Tab) |
+
+  Buttons go by Android's names (A, B, X, Y), so with the Thor's "XBox Style" toggle on they match the Xbox
+  positions.
 - **Crash reports**: SAVE CRASH REPORT writes a zip with Unreal's logs to `Download/VotV-Thor`.
 
 ## Status
