@@ -465,18 +465,19 @@ final class VotvTheme {
             // corner gussets: triangular brackets with a bolt, filling the screen's rounded corners
             float g = px(78);
             float[][] corners = {{r.left, r.top, 1, 1}, {r.right, r.top, -1, 1}, {r.left, r.bottom, 1, -1}, {r.right, r.bottom, -1, -1}};
-            android.graphics.Path tri = new android.graphics.Path();
             for (float[] k : corners) {
                 float x = k[0], y = k[1], sx = k[2], sy = k[3];
-                tri.reset();
+                // a fresh path and paint per corner: reusing them left the first (top-left) bracket unfilled
+                android.graphics.Path tri = new android.graphics.Path();
                 tri.moveTo(x, y);
                 tri.lineTo(x + sx * g, y);
                 tri.lineTo(x, y + sy * g);
                 tri.close();
-                p.setShader(new LinearGradient(x, y, x + sx * g * 0.5f, y + sy * g * 0.5f,
+                Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+                fill.setStyle(Paint.Style.FILL);
+                fill.setShader(new LinearGradient(x, y, x + sx * g * 0.5f, y + sy * g * 0.5f,
                         Color.parseColor("#4a4f53"), Color.parseColor("#26292b"), Shader.TileMode.CLAMP));
-                c.drawPath(tri, p);
-                p.setShader(null);
+                c.drawPath(tri, fill);
                 p.setStyle(Paint.Style.STROKE);
                 p.setStrokeWidth(px(2));
                 p.setColor(EDGE);
