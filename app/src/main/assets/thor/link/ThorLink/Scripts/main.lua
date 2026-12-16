@@ -10,7 +10,7 @@
 -- as dishs, the save as save_slot. Everything is read defensively: a missing name only blanks
 -- that one field, so a game update degrades the panel instead of crashing the game.
 
-local VERSION = 1
+local VERSION = 2
 local TICK_MS = 200
 
 local function scriptDir()
@@ -197,12 +197,198 @@ local function readDishes(gm)
     return out
 end
 
+-- ------------------------------------------------------------------ PortaSTOLAS: desk consoles
+-- The computer desk (analogDScreenTest_C) holds four consoles. Each is found by a few of its own
+-- components (names from the a0.10 blueprint). The panel app shows the matching controls on the
+-- bottom screen when the player stands at one, and drives them through the commands below.
+
+local function desk()
+    local gm = gamemode()
+    local d = gm and get(gm, "analogPanels")
+    if valid(d) then cache.desk = d; return d end
+    if not valid(cache.desk) then cache.desk = try(FindFirstOf, "analogDScreenTest_C") end
+    if valid(cache.desk) then return cache.desk end
+    return nil
+end
+
+local CONSOLES = {
+    coords = { "button_coords", "screen_coords" },
+    download = { "button_downl_FF_spdAdd_15", "button_downl_PF_spdAdd_1", "button_downl_pdir_toggle", "screen_download" },
+    playback = { "button_play_vol", "button_play_scroll", "button_play_right", "screen_play" },
+    processing = { "button_comp_start", "button_comp_maxLevel", "button_comp_upload", "screen_comp" },
+}
+-- The knobs, by panel name: frequency x1 / x10 / x100 and polarity x1 / x5 / x15.
+local KNOBS = {
+    FF1 = "button_downl_FF_spdAdd_1", FF10 = "button_downl_FF_spdAdd_5", FF100 = "button_downl_FF_spdAdd_15",
+    PF1 = "button_downl_PF_spdAdd_1", PF5 = "button_downl_PF_spdAdd_5", PF15 = "button_downl_PF_spdAdd_15",
+}
+local REACH = 330          -- cm from the eyes to a console's middle
+local CONE = 0.70          -- cos of the widest view angle that still counts as facing it
+
+local function loc3(c)
+    local l = try(function() return c:K2_GetComponentLocation() end)
+    if l == nil then return nil end
+    local x, y, z = try(function() return l.X end), try(function() return l.Y end), try(function() return l.Z end)
+    if type(x) ~= "number" then return nil end
+    return x, y, z
+end
+
+local anchors, anchorTick = nil, -100
+local function consoleAnchors(d)
+    -- the desk does not move often; refresh every few seconds
+    if anchors and tick - anchorTick < 15 then return anchors end
+    anchors = {}
+    for name, comps in pairs(CONSOLES) do
+        local sx, sy, sz, n = 0, 0, 0, 0
+        for _, cn in ipairs(comps) do
+            local x, y, z = loc3(get(d, cn))
+            if x then sx, sy, sz, n = sx + x, sy + y, sz + z, n + 1 end
+        end
+        if n > 0 then anchors[name] = { sx / n, sy / n, sz / n } end
+    end
+    anchorTick = tick
+    return anchors
+end
+
+local function controller(p)
+    local pc = try(function() return p:GetController() end)
+    if valid(pc) then return pc end
+    pc = try(FindFirstOf, "PlayerController")
+    if valid(pc) then return pc end
+    return nil
+end
+
+--- Eye position and view direction of the player: the player's own camera first, then the
+--- camera manager, then the body.
+local function view(p)
+    local pc = controller(p)
+    local x, y, z, pitch, yaw
+    local camc = get(p, "Camera")
+    if valid(camc) then
+        local l = try(function() return camc:K2_GetComponentLocation() end)
+        local r = try(function() return camc:K2_GetComponentRotation() end)
+        if l and r then
+            x, y, z = try(function() return l.X end), try(function() return l.Y end), try(function() return l.Z end)
+            pitch, yaw = try(function() return r.Pitch end), try(function() return r.Yaw end)
+        end
+    end
+    local cam = pc and get(pc, "PlayerCameraManager")
+    if (type(x) ~= "number" or type(yaw) ~= "number") and valid(cam) then
+        local l = try(function() return cam:GetCameraLocation() end)
+        local r = try(function() return cam:GetCameraRotation() end)
+        if l and r then
+            x, y, z = try(function() return l.X end), try(function() return l.Y end), try(function() return l.Z end)
+            pitch, yaw = try(function() return r.Pitch end), try(function() return r.Yaw end)
+        end
+    end
+    if type(x) ~= "number" or type(yaw) ~= "number" then
+        local l = try(function() return p:K2_GetActorLocation() end)
+        local r = pc and try(function() return pc:GetControlRotation() end) or try(function() return p:K2_GetActorRotation() end)
+        if not l or not r then return nil end
+        x, y, z = l.X, l.Y, l.Z + 60
+        pitch, yaw = r.Pitch or 0, r.Yaw or 0
+    end
+    local cp, sp = math.cos(math.rad(pitch)), math.sin(math.rad(pitch))
+    return x, y, z, cp * math.cos(math.rad(yaw)), cp * math.sin(math.rad(yaw)), sp, pc
+end
+
+local current, lostTicks = nil, 0
+local function readConsole(d, p)
+    local seated = bool(d, "controllingCoordinatePanel") == true or valid(get(d, "player_using"))
+    if seated then current, lostTicks = "coords", 0; return { at = "coords", seated = true } end
+    local x, y, z, fx, fy, fz = view(p)
+    if not x then return nil end
+    local best, bestScore, bestDist = nil, -1, nil
+    local scores = {}
+    local near, nearDist, nearFacing = nil, math.huge, nil
+    for name, a in pairs(consoleAnchors(d)) do
+        local dx, dy, dz = a[1] - x, a[2] - y, a[3] - z
+        local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+        if dist < nearDist then
+            near, nearDist = name, dist
+            nearFacing = dist > 1 and (dx * fx + dy * fy + dz * fz) / dist or nil
+        end
+        if dist > 1 and dist < REACH then
+            local facing = (dx * fx + dy * fy + dz * fz) / dist
+            if facing > CONE then
+                -- facing it matters most; being close breaks ties
+                local score = facing - dist / (REACH * 4)
+                scores[name] = score
+                if score > bestScore then best, bestScore, bestDist = name, score, dist end
+            end
+        end
+    end
+    -- hysteresis: keep the current console unless another is clearly better or it is gone a while
+    if current and scores[current] and best ~= current and bestScore - scores[current] < 0.06 then
+        best, bestDist = current, nil
+    end
+    if best then current, lostTicks = best, 0
+    elseif current then
+        lostTicks = lostTicks + 1
+        if lostTicks > 3 then current = nil end
+    end
+    -- near/facing tell the panel (and a crash report) how close the player is to the nearest console
+    local out = { at = current, dist = bestDist and math.floor(bestDist) or nil, near = near,
+                  nearDist = near and math.floor(nearDist) or nil,
+                  facing = nearFacing and math.floor(nearFacing * 100) / 100 or nil }
+    return out
+end
+
+-- Auto-aim: turns the view onto one desk button so the panel's E or wheel lands on it, then back.
+local aimSaved = nil
+local function aimAt(name)
+    if type(name) ~= "string" or not (name:match("^button_") or name:match("^screenbutton_")) then
+        return "not a desk button: " .. tostring(name)
+    end
+    local d, p = desk(), root("player")
+    if not d or not valid(p) then return "no desk or player" end
+    local comp = get(d, name)
+    local tx, ty, tz = loc3(comp)
+    if not tx then return "no component " .. name end
+    local x, y, z, _, _, _, pc = view(p)
+    if not x or not pc then return "no view" end
+    local dx, dy, dz = tx - x, ty - y, tz - z
+    local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+    if dist > REACH + 80 then return "too far from " .. name end
+    if not aimSaved then aimSaved = try(function() local r = pc:GetControlRotation(); return { Pitch = r.Pitch, Yaw = r.Yaw, Roll = r.Roll } end) end
+    local rot = { Pitch = math.deg(math.atan(dz, math.sqrt(dx * dx + dy * dy))), Yaw = math.deg(math.atan(dy, dx)), Roll = 0 }
+    local ok, err = pcall(function() pc:SetControlRotation(rot) end)
+    if not ok then return "aim failed: " .. tostring(err) end
+    return "aimed " .. name
+end
+
+local function unaim()
+    if not aimSaved then return "not aimed" end
+    local pc = controller(root("player"))
+    local saved = aimSaved
+    aimSaved = nil
+    if pc then pcall(function() pc:SetControlRotation(saved) end) end
+    return "view restored"
+end
+
+--- One click of a Download knob, straight into the desk's own filter code (no aiming needed).
+local function knob(which, delta)
+    local d = desk()
+    local cn = KNOBS[which]
+    if not d or not cn then return "no knob " .. tostring(which) end
+    local comp = get(d, cn)
+    if not valid(comp) then return "no component " .. cn end
+    local prev = get(d, "component_button")
+    local ok, err = pcall(function()
+        d.component_button = comp
+        d:addFilterParam(tonumber(delta) or 0)
+    end)
+    pcall(function() d.component_button = prev end)
+    if not ok then return "knob failed: " .. tostring(err) end
+    return which .. " " .. tostring(delta)
+end
+
 local function readState()
     local gm = gamemode()
     local s = { mod = VERSION, tick = tick, ack = ack, log = log, game = gm ~= nil }
     if not gm then return s end
 
-    local panels = get(gm, "analogPanels")
+    local panels = desk()
     s.download = {
         active = bool(panels, "active_download"), progress = num(panels, "DL_downloading"),
         fr = num(panels, "DL_frData"), po = num(panels, "DL_poData"),
@@ -210,11 +396,17 @@ local function readState()
         frFilter = bool(panels, "DL_activeFrFilter"), poFilter = bool(panels, "DL_activePoFilter"),
         polarityDir = num(panels, "DL_PolarityDir"), detect = num(panels, "DL_resDetecPercent"),
         speed = num(panels, "DL_downloadSpeed"),
+        frSpeed = num(panels, "DL_FrFilterSpeed"), poSpeed = num(panels, "DL_poFilterSpeed"),
     }
     s.process = {
         active = bool(panels, "active_comp"), progress = num(panels, "comp_progress"),
         decoding = bool(panels, "comp_isDecodeActive"), level = num(panels, "comp_maxLevel"),
         downloading = num(panels, "comp_downloading"),
+    }
+    s.playback = {
+        active = bool(panels, "active_play"), volume = num(panels, "play_volume"),
+        index = num(panels, "play_selectIndex"), alpha = num(panels, "play_alpha"),
+        text = (function() local t = str(panels, "play_signalText"); return t and t:sub(1, 160) or nil end)(),
     }
     s.coords = {
         active = bool(panels, "active_coords"), ping = bool(panels, "coord_isPing"),
@@ -230,6 +422,10 @@ local function readState()
     s.clock = readClock(get(gm, "daynightCycle"))
 
     local p = root("player")
+    if valid(panels) and valid(p) then
+        local ok, c = pcall(readConsole, panels, p)
+        s.console = ok and c or { error = tostring(c) }
+    end
     if valid(p) then
         local loc = try(function() return p:K2_GetActorLocation() end)
         local rot = try(function() return p:K2_GetActorRotation() end)
@@ -315,6 +511,9 @@ local function run(args)
         local ok, err = pcall(function() obj[args[4]](obj) end)
         return ok and ("called " .. args[4]) or ("call failed: " .. tostring(err))
     end
+    if verb == "knob" then return knob(args[3], args[4]) end
+    if verb == "aim" then return aimAt(args[3]) end
+    if verb == "unaim" then return unaim() end
     if verb == "watch" then
         watch = {}
         for i = 3, #args do

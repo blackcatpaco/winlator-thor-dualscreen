@@ -32,15 +32,18 @@ import java.util.Locale;
 /**
  * Voices of the Void bottom-screen panel. Controls drive the game through input injection;
  * with the game link on (ThorLink mod), pages also show live game state.
- * Pages: DOWNLOAD, COORDS, MAP, BASE, KIT, plus ATV (opened from KIT).
+ * Pages: STOLAS (PortaSTOLAS: the four desk consoles, chosen on its own when the game link sees the
+ * player at one), MAP, BASE, KIT, plus ATV (opened from KIT), and GAME.
  * Design: /second-screen/DESIGN.md in the project files.
  */
 public class VotvPanel implements BottomPanel {
-    private static final String[] TABS = {"DOWNLOAD", "COORDS", "MAP", "BASE", "KIT", "GAME"};
-    private static final int SETUP_TAB = 5;
+    private static final String[] TABS = {"STOLAS", "MAP", "BASE", "KIT", "GAME"};
+    private static final int STOLAS_TAB = 0, MAP_TAB = 1, BASE_TAB = 2, KIT_TAB = 3, SETUP_TAB = 4;
+    /** After walking away from a console, how long before an auto-opened STOLAS page hands back. */
+    private static final long AUTO_RETURN_MS = 2500;
     private static final String PREF_NOTES = "thor_votv_notes";
     private static final String PREF_JOBS = "thor_votv_jobs";
-    private static final String PREF_TAB = "thor_votv_tab";
+    private static final String PREF_TAB = "thor_votv_tab2";
 
     private Context ctx;
     private VotvTheme t;
@@ -63,6 +66,7 @@ public class VotvPanel implements BottomPanel {
     private final GameLink.Listener linkListener = s -> {
         live = s;
         if (standby != null) standby.onLive(s);
+        autoConsole(s);
         updateLinkLamp();
         updateClock();
         for (GameLink.Listener l : new ArrayList<>(pageListeners)) l.onState(s);
@@ -162,6 +166,8 @@ public class VotvPanel implements BottomPanel {
 
     @Override
     public void onDetach() {
+        main.removeCallbacks(autoReturn);
+        if (stolas != null) { stolas.release(); stolas = null; }
         if (standby != null) standby.stop();
         if (clockTick != null) main.removeCallbacks(clockTick);
         if (ctl != null) ctl.release();
@@ -191,7 +197,46 @@ public class VotvPanel implements BottomPanel {
         l.onState(live);
     }
 
-    private void showTab(int idx) {
+    // ---- PortaSTOLAS: follow the player from console to console
+    private PortaStolas stolas;
+    private int currentTab = -1;
+    private int tabBeforeAuto = -1;
+    private String lastConsole;
+    private final Runnable autoReturn = () -> {
+        if (tabBeforeAuto >= 0 && currentTab == STOLAS_TAB && PortaStolas.consoleAt(live) == null) {
+            int back = tabBeforeAuto;
+            tabBeforeAuto = -1;
+            showTab(back);
+        }
+    };
+
+    /** Opens the right console page when the player walks up to one, and hands back after they leave. */
+    private void autoConsole(JSONObject s) {
+        if (link == null || !prefs.getBoolean(PortaStolas.PREF_AUTO, true) || content == null) return;
+        if (standby != null && !standby.isDone()) return;
+        String at = PortaStolas.consoleAt(s);
+        boolean changed = at == null ? lastConsole != null : !at.equals(lastConsole);
+        lastConsole = at;
+        if (at != null) {
+            main.removeCallbacks(autoReturn);
+            if (!changed) return;   // the player may have picked another page by hand; leave it
+            if (currentTab != STOLAS_TAB) {
+                tabBeforeAuto = currentTab;
+                showTab(STOLAS_TAB, true);
+            }
+            if (stolas != null) stolas.showConsole(at);
+        } else if (changed && tabBeforeAuto >= 0) {
+            main.removeCallbacks(autoReturn);
+            main.postDelayed(autoReturn, AUTO_RETURN_MS);
+        }
+    }
+
+    private void showTab(int idx) { showTab(idx, false); }
+
+    private void showTab(int idx, boolean auto) {
+        if (!auto) { tabBeforeAuto = -1; main.removeCallbacks(autoReturn); }
+        if (stolas != null) { stolas.release(); stolas = null; }
+        currentTab = idx;
         pageListeners.clear();
         if (idx != SETUP_TAB) prefs.edit().putInt(PREF_TAB, idx).apply();
         for (int i = 0; i < tabViews.length; i++) {
@@ -201,12 +246,11 @@ public class VotvPanel implements BottomPanel {
         }
         View page;
         switch (idx) {
-            case 1: page = coordsPage(); break;
-            case 2: page = mapPage(); break;
-            case 3: page = basePage(); break;
-            case 4: page = kitPage(); break;
+            case MAP_TAB: page = mapPage(); break;
+            case BASE_TAB: page = basePage(); break;
+            case KIT_TAB: page = kitPage(); break;
             case SETUP_TAB: page = setupPage(); break;
-            default: page = downloadPage(); break;
+            default: page = stolasPage(); break;
         }
         setPage(page);
     }
@@ -377,140 +421,13 @@ public class VotvPanel implements BottomPanel {
         return tv;
     }
 
-    // ---------------------------------------------------------------- DOWNLOAD
-    private View downloadPage() {
-        int g = t.px(18);
-        LinearLayout page = col(g);
-        LinearLayout knobs = add(page, row(g), 1);
-        add(knobs, knobColumn("FREQUENCY", "plate_freq",
-                new String[]{"plate_1", "plate_10", "plate_100"}, "fr"), 1);
-        add(knobs, knobColumn("POLARITY", "plate_pol",
-                new String[]{"plate_1", "plate_5", "plate_15"}, "po"), 1);
-
-        LinearLayout bottom = row(g);
-        add(page, bottom, 0).getLayoutParams().height = t.px(120);
-        String aim = "AIM AT A KNOB, THEN TURN. 1 CLICK = E + 1 WHEEL TICK.\nFIND IT ON 100 / 15, FINE TUNE ON 10 / 5, THEN 1.";
-        TextView status = add(bottom, hint(aim), 3);
-        onLive(st -> status.setText(linked(st) ? downloadStatus(st) : aim));
-        LinearLayout press = row(0);
-        press.setGravity(Gravity.CENTER);
-        press.setBackground(t.panel());
-        View red = art("red_button", "E", 40);
-        red.setContentDescription("Press E");
-        red.setOnClickListener(v -> { VotvControls.tick(v); ctl.input.tapKey(XKeycode.KEY_E); });
-        press.addView(red, new LinearLayout.LayoutParams(t.px(96), t.px(96)));
-        TextView pl = t.text(" PRESS (E)", 22, VotvTheme.TEXT, false);
-        press.addView(pl);
-        add(bottom, press, 1.4f);
-        return page;
-    }
-
-    private View knobColumn(String name, String plateRes, String[] stepRes, String liveKey) {
-        int g = t.px(14);
-        LinearLayout c = panel(col(g));
-        LinearLayout head = row(t.px(12));
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(art(plateRes, name.substring(0, 1), 34), new LinearLayout.LayoutParams(t.px(64), t.px(64)));
-        TextView tape = t.tape(name);
-        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tlp.leftMargin = t.px(12);
-        head.addView(tape, tlp);
-        add(c, head, 0);
-        if (link != null) {
-            TextView readout = t.text("", 22, VotvTheme.GREEN, true);
-            readout.setBackground(t.screen());
-            readout.setPadding(t.px(12), t.px(6), t.px(12), t.px(6));
-            add(c, readout, 0);
-            onLive(st -> readout.setText(linked(st)
-                    ? "SIGNAL " + fmt(GameLink.num(st, "download." + liveKey), 2)
-                      + "   FILTER " + signed(GameLink.num(st, "download." + liveKey + "Offset"))
-                      + (Boolean.TRUE.equals(GameLink.bool(st, "download." + liveKey + "Filter")) ? "  ON" : "")
-                    : "WAITING FOR GAME LINK"));
-        }
-
-        VotvDial dial = new VotvDial(ctx, t);
-        dial.setOnStep(ctl::knobStep);
-        add(c, dial, 1);
-
-        // step plates: pick which in-game knob you are aiming at
-        LinearLayout plates = row(t.px(12));
-        TextView[] holders = new TextView[stepRes.length];
-        FrameLayout[] frames = new FrameLayout[stepRes.length];
-        for (int i = 0; i < stepRes.length; i++) {
-            FrameLayout f = new FrameLayout(ctx);
-            f.setBackground(t.button());
-            f.setClickable(true);
-            View iv = art(stepRes[i], "x" + stepRes[i].substring(6), 28);
-            // Sit the plate inside the key face: clear of the bevel, the lamp strip and the lip.
-            iv.setClipToOutline(true);
-            iv.setOutlineProvider(new android.view.ViewOutlineProvider() {
-                @Override public void getOutline(View v, android.graphics.Outline o) {
-                    o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), t.px(5));
-                }
-            });
-            f.setPadding(t.px(16), t.px(16), t.px(16), t.px(17));
-            boolean img = iv instanceof ImageView;
-            if (img) ((ImageView) iv).setAdjustViewBounds(true);
-            f.addView(iv, new FrameLayout.LayoutParams(img ? FrameLayout.LayoutParams.WRAP_CONTENT
-                    : FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER));
-            frames[i] = f;
-            add(plates, f, 1);
-        }
-        for (int i = 0; i < frames.length; i++) {
-            final int idx = i;
-            frames[i].setOnClickListener(v -> { for (int j = 0; j < frames.length; j++) frames[j].setSelected(j == idx); });
-        }
-        frames[0].setSelected(true);
-        add(c, plates, 0).getLayoutParams().height = t.px(100);
-
-        LinearLayout pm = row(t.px(12));
-        add(pm, ctl.action("-", 48, () -> { dial.nudge(-1); ctl.knobStep(-1); }), 1);
-        add(pm, ctl.action("+", 48, () -> { dial.nudge(1); ctl.knobStep(1); }), 1);
-        add(c, pm, 0).getLayoutParams().height = t.px(84);
-        return c;
-    }
-
-    // ---------------------------------------------------------------- COORDS
-    private View coordsPage() {
-        int g = t.px(18);
-        LinearLayout page = row(g);
-        LinearLayout left = add(page, panel(col(g)), 1.1f);
-        add(left, tapeRow("MOVE CURSOR"), 0);
-        add(left, wasdPad(false), 1);
-        // Coordinates log (B on the real panel): scan arrows and ping results, live from the game link.
-        String logHint = "PING ERRORS: 1 DISHES MOVING  2 NO SIGNAL\n3 INVALID OBJECT  4 SENSOR ERROR";
-        TextView coordLog = add(left, hint(logHint), 0);
-        onLive(st -> {
-            if (!linked(st)) { coordLog.setText(logHint); return; }
-            String log = GameLink.str(st, "coords.log");
-            String[] lines = log == null ? new String[0] : log.trim().split("\n");
-            StringBuilder b = new StringBuilder();
-            for (int i = Math.max(0, lines.length - 2); i < lines.length; i++) b.append(lines[i].trim()).append('\n');
-            double cd = GameLink.num(st, "coords.cooldown");
-            b.append(Double.isNaN(cd) || cd <= 0 ? "SCAN READY" : "SCAN COOLDOWN " + fmt(cd, 1) + "s");
-            coordLog.setText(b.toString().trim());
-        });
-
-        LinearLayout right = add(page, panel(col(t.px(14))), 1);
-        add(right, tapeRow("COORDINATES PANEL"), 0);
-        LinearLayout seat = row(g);
-        add(seat, ctl.key("USE (E)", 26, XKeycode.KEY_E), 1);
-        add(seat, ctl.key("LEAVE (ESC)", 26, XKeycode.KEY_ESC), 1);
-        add(right, seat, 1);
-        add(right, ctl.key("QUICK SCAN (SHIFT)", 26, XKeycode.KEY_SHIFT_L), 1);
-        add(right, ctl.key("PING (ENTER)", 26, XKeycode.KEY_ENTER), 1);
-        add(right, tapeRow("RADARS"), 0);
-        LinearLayout radars = row(g);
-        add(radars, ctl.key("1", 34, XKeycode.KEY_1), 1);
-        add(radars, ctl.key("2", 34, XKeycode.KEY_2), 1);
-        add(radars, ctl.key("3", 34, XKeycode.KEY_3), 1);
-        add(radars, ctl.key("ALT", 26, XKeycode.KEY_ALT_L), 1.3f);
-        add(right, radars, 1);
-        LinearLayout zoom = row(g);
-        add(zoom, ctl.key("ZOOM + (E)", 24, XKeycode.KEY_E), 1);
-        add(zoom, ctl.key("ZOOM - (Q)", 24, XKeycode.KEY_Q), 1);
-        add(right, zoom, 1);
-        return page;
+    // ---------------------------------------------------------------- STOLAS
+    private View stolasPage() {
+        stolas = new PortaStolas(ctx, t, ctl, link, prefs, this::art);
+        View v = stolas.build();
+        PortaStolas s = stolas;
+        onLive(s::onState);
+        return v;
     }
 
     /** W/A/S/D cross. With qe=true it adds Q and E in the top corners. */
@@ -934,7 +851,7 @@ public class VotvPanel implements BottomPanel {
             public void text(String s) { sb.append(s); save.run(); pad.setText(sb); }
             public void backspace() { if (sb.length() > 0) sb.setLength(sb.length() - 1); save.run(); pad.setText(sb); }
             public void enter() { sb.append('\n'); save.run(); pad.setText(sb); }
-            public void close() { showTab(3); }
+            public void close() { showTab(BASE_TAB); }
         }), pad);
     }
 
@@ -1000,7 +917,7 @@ public class VotvPanel implements BottomPanel {
         add(se, ctl.key("ENTER", 22, XKeycode.KEY_ENTER), 1);
         LinearLayout modes = add(lower, col(t.px(10)), 1);
         add(modes, ctl.action("KEYBOARD", 24, () -> showOverlay(
-                new VotvKeyboard(ctx, t, "TYPE INTO GAME", VotvKeyboard.gameSink(ctl.input, () -> showTab(4))), null)), 1);
+                new VotvKeyboard(ctx, t, "TYPE INTO GAME", VotvKeyboard.gameSink(ctl.input, () -> showTab(KIT_TAB))), null)), 1);
         add(modes, ctl.action("ATV MODE", 24, () -> setPage(atvPage())), 1);
         return page;
     }
@@ -1020,7 +937,7 @@ public class VotvPanel implements BottomPanel {
         add(right, ctl.key("HANDBRAKE  (SPACE)", 24, XKeycode.KEY_SPACE), 1);
         add(right, ctl.key("MOUSE STEER  (CTRL)", 24, XKeycode.KEY_CTRL_L), 1);
         add(right, ctl.key("DISMOUNT  (ESC)", 24, XKeycode.KEY_ESC), 1);
-        add(right, ctl.action("BACK TO KIT", 24, () -> showTab(4)), 1);
+        add(right, ctl.action("BACK TO KIT", 24, () -> showTab(KIT_TAB)), 1);
         return page;
     }
 
@@ -1143,19 +1060,6 @@ public class VotvPanel implements BottomPanel {
         JSONArray log = s.optJSONArray("log");
         if (log != null) for (int i = Math.max(0, log.length() - 5); i < log.length(); i++) b.append("> ").append(log.optString(i)).append('\n');
         b.append("DUMP FILE: game folder > VotV/Binaries/Win64/ue4ss/Mods/ThorLink/link/dump.txt");
-        return b.toString();
-    }
-
-    private static String downloadStatus(JSONObject s) {
-        boolean dl = Boolean.TRUE.equals(GameLink.bool(s, "download.active"));
-        boolean pr = Boolean.TRUE.equals(GameLink.bool(s, "process.active"));
-        StringBuilder b = new StringBuilder();
-        b.append(dl ? "DOWNLOADING " + pct(GameLink.num(s, "download.progress")) : "DOWNLOAD IDLE");
-        double det = GameLink.num(s, "download.detect");
-        if (!Double.isNaN(det)) b.append("   DETECT ").append(pct(det));
-        b.append('\n').append(pr ? "PROCESSING " + pct(GameLink.num(s, "process.progress")) : "PROCESSOR IDLE");
-        double pw = GameLink.num(s, "power.ratio");
-        if (!Double.isNaN(pw)) b.append("   POWER ").append(pct(pw));
         return b.toString();
     }
 
