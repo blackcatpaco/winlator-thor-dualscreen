@@ -294,10 +294,13 @@ end
 
 local current, lostTicks = nil, 0
 local function readConsole(d, p)
-    local seated = bool(d, "controllingCoordinatePanel") == true or valid(get(d, "player_using"))
-    if seated then current, lostTicks = "coords", 0; return { at = "coords", seated = true } end
     local x, y, z, fx, fy, fz = view(p)
     if not x then return nil end
+    -- The desk's "seated at coordinates" flags (controllingCoordinatePanel, player_using) can stay
+    -- set after the player stands up from a manual sit, so they never decide the console alone:
+    -- detection always goes by where the player looks, and the flags only favour coords while the
+    -- player is actually facing it.
+    local flagged = bool(d, "controllingCoordinatePanel") == true or valid(get(d, "player_using"))
     local best, bestScore, bestDist = nil, -1, nil
     local scores = {}
     local near, nearDist, nearFacing = nil, math.huge, nil
@@ -318,6 +321,13 @@ local function readConsole(d, p)
             end
         end
     end
+    local seated = false
+    if flagged and scores.coords then
+        local ca = consoleAnchors(d).coords
+        local dx, dy, dz = ca[1] - x, ca[2] - y, ca[3] - z
+        seated = dx * dx + dy * dy + dz * dz < (REACH * 0.6) ^ 2
+        if seated then best, bestScore, bestDist = "coords", scores.coords, math.sqrt(dx * dx + dy * dy + dz * dz) end
+    end
     -- hysteresis: keep the current console unless another is clearly better or it is gone a while
     if current and scores[current] and best ~= current and bestScore - scores[current] < 0.06 then
         best, bestDist = current, nil
@@ -328,7 +338,7 @@ local function readConsole(d, p)
         if lostTicks > 3 then current = nil end
     end
     -- near/facing tell the panel (and a crash report) how close the player is to the nearest console
-    local out = { at = current, dist = bestDist and math.floor(bestDist) or nil, near = near,
+    local out = { at = current, seated = (seated and current == "coords") or nil, dist = bestDist and math.floor(bestDist) or nil, near = near,
                   nearDist = near and math.floor(nearDist) or nil,
                   facing = nearFacing and math.floor(nearFacing * 100) / 100 or nil }
     return out

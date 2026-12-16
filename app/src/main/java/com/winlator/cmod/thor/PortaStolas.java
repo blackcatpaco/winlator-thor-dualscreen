@@ -273,8 +273,8 @@ final class PortaStolas {
     }
 
     private boolean seated() {
-        return Boolean.TRUE.equals(GameLink.bool(state, "console.seated"))
-                || Boolean.TRUE.equals(GameLink.bool(state, "coords.controlling"));
+        // only the mod's view-checked flag: the desk's own flag can stay set after standing up
+        return Boolean.TRUE.equals(GameLink.bool(state, "console.seated"));
     }
 
     // ------------------------------------------------------------------ COORDINATES
