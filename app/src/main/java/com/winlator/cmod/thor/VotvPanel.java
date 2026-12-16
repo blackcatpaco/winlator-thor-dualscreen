@@ -466,19 +466,20 @@ public class VotvPanel implements BottomPanel {
     private boolean[] mapLayers = {true, true, true};
     private String mapSel = "A";
 
+    private static android.graphics.Bitmap mapArt;
+
     private View mapPage() {
         int g = t.px(22);
         LinearLayout page = row(g);
         final int mapSize = t.px(870);
         FrameLayout map = new FrameLayout(ctx);
         map.setBackground(t.screen());
-        android.graphics.Bitmap topoBmp = t.art.image("map_topo");
-        if (topoBmp != null) {
-            ImageView topo = new ImageView(ctx);
-            topo.setImageBitmap(topoBmp);
-            topo.setScaleType(ImageView.ScaleType.FIT_XY);
-            map.addView(topo, new FrameLayout.LayoutParams(mapSize, mapSize));
-        }
+        // Built into the app (VotvMapArt), so the map never depends on reading the player's pak.
+        if (mapArt == null || mapArt.getWidth() != mapSize) mapArt = VotvMapArt.render(mapSize);
+        ImageView topo = new ImageView(ctx);
+        topo.setImageBitmap(mapArt);
+        topo.setScaleType(ImageView.ScaleType.FIT_XY);
+        map.addView(topo, new FrameLayout.LayoutParams(mapSize, mapSize));
         map.addView(new GridOverlay(ctx, t), new FrameLayout.LayoutParams(mapSize, mapSize));
         LiveMapOverlay rings = null, you = null;
         if (link != null) {

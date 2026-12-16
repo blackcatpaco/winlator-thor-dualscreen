@@ -2,7 +2,7 @@ package com.winlator.cmod.thor;
 
 /**
  * Turns textures read from the player's game into the panel's look: plates re-tinted to the
- * gunmetal ramp and pixelated, the red press button, and a banded topo map from the heightmap.
+ * gunmetal ramp and pixelated, and the red press button.
  * Pure Java on ARGB int arrays.
  */
 final class VotvRestyle {
@@ -19,8 +19,6 @@ final class VotvRestyle {
             {317, 450, 376, 508}, {378, 450, 440, 508}, {442, 372, 508, 440}, {442, 442, 508, 508}};
 
     private static final int[][] RAMP = {{13, 15, 16}, {36, 39, 42}, {58, 63, 66}, {120, 116, 104}, {169, 164, 147}, {232, 226, 208}};
-    private static final int[][] TOPO = {{6, 20, 12}, {9, 30, 18}, {12, 40, 23}, {15, 50, 28}, {19, 60, 34}, {23, 70, 40},
-            {27, 80, 46}, {31, 90, 52}, {35, 100, 58}, {39, 110, 64}, {43, 120, 70}};
 
     static Img crop(Img src, int[] box512) {
         float s = src.w / 512f;
@@ -110,20 +108,5 @@ final class VotvRestyle {
             b.px[i] = (dx * dx + dy * dy <= 48 * 48) ? (b.px[i] | 0xff000000) : 0;
         }
         return b;
-    }
-
-    /** Banded phosphor-green topo map from the heightmap. */
-    static Img topo(Img height) {
-        Img s = resizeBilinear(height, 220, 220);
-        int[] band = new int[220 * 220];
-        for (int i = 0; i < band.length; i++) band[i] = Math.min(10, Math.round(luma(s.px[i]) * 255) / 24);
-        int[] o = new int[band.length];
-        for (int y = 0; y < 220; y++) for (int x = 0; x < 220; x++) {
-            int i = y * 220 + x, b = band[i];
-            boolean edge = (y > 0 && band[i - 220] != b) || (x > 0 && band[i - 1] != b);
-            int[] c = edge ? new int[]{60, 170, 105} : TOPO[b];
-            o[i] = 0xff000000 | c[0] << 16 | c[1] << 8 | c[2];
-        }
-        return resizeNearest(new Img(220, 220, o), 880, 880);
     }
 }

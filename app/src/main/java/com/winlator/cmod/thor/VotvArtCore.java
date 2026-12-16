@@ -12,8 +12,8 @@ final class VotvArtCore {
     }
 
     static final String PAK_NAME = "VotV-WindowsNoEditor.pak";
-    /** Images the panel needs; if one is missing after an update or a failed read, extraction runs again. */
-    static final String[] KEY_IMAGES = {"map_topo", "red_button", "plate_1", "plate_100"};
+    /** Images the panel needs (the map is drawn by VotvMapArt, not read from the pak); if one is missing after an update or a failed read, extraction runs again. */
+    static final String[] KEY_IMAGES = {"red_button", "plate_1", "plate_100"};
     private static final String[][] FONTS = {
             {"FSEX300.ttf", "/content/main/fsex300.ufont"},
             {"ShareTechMono.ttf", "/content/main/sharetechmono-regular.ufont"},
@@ -44,11 +44,6 @@ final class VotvArtCore {
             if (coords != null) {
                 VotvRestyle.Img red = VotvRestyle.redButton(coords);
                 if (red != null) { sink.image("red_button", red); n++; }
-            }
-            VotvRestyle.Img hm = texture(pak, "/textures/misc/heightmap2", sink);
-            if (hm != null) {
-                try { sink.image("map_topo", VotvRestyle.topo(hm)); n++; }
-                catch (Exception | OutOfMemoryError e) { sink.log("map_topo: " + e); }
             }
         }
         return n;

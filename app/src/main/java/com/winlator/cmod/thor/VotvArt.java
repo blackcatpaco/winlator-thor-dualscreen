@@ -30,7 +30,7 @@ final class VotvArt {
         dir = new File(ctx.getFilesDir(), "votv-art");
     }
 
-    /** True once the art is in place. A missing key image (e.g. the Map tab's topo map) means extract again. */
+    /** True once the art is in place. A missing key image means extract again. */
     boolean isReady() {
         if (!new File(dir, MARKER).exists()) return false;
         for (String name : VotvArtCore.KEY_IMAGES) if (!new File(dir, name + ".png").exists()) return false;
