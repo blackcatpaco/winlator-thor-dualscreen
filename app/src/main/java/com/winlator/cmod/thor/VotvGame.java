@@ -270,7 +270,17 @@ public final class VotvGame {
         c.setFEXCorePreset(presets[cpu]);
         c.setBox64Preset(box[cpu]);
 
+        // Keep the game off the little cores (Snapdragon 8 Gen 2: cpu0-2 are A510s). Unreal sizes its
+        // worker pool from the core count, and a game thread that lands on an A510 halves the frame rate.
+        String big = bigCores();
+        c.setCPUList(big);
+        c.setCPUListWoW64(big);
+        c.setSyncCpuTopology(big != null);
+
         String env = removeEnv(c.getEnvVars(), "DXVK_HUD");
+        // Turnip: Ludashi defaults to TU_DEBUG=noconform,sysmem. sysmem turns off Adreno's tiled (GMEM)
+        // rendering, its fast path; keep noconform only. (No effect on the stock Qualcomm driver.)
+        env = removeEnv(env, "TU_DEBUG") + " TU_DEBUG=noconform";
         int hud = get(S_HUD, 0);
         if (hud == 1) env += " DXVK_HUD=fps";
         else if (hud == 2) env += " DXVK_HUD=fps,frametimes,gpuload,memory";
@@ -286,6 +296,28 @@ public final class VotvGame {
         env = ThorLink.envWithOverride(env.trim(), ThorLink.isEnabled(ctx) && hasGame() && ThorLink.hasLoader(gameDir()));
         c.setEnvVars(env.trim());
         c.saveData();
+    }
+
+    /** The CPU cores above the slowest cluster, e.g. "3,4,5,6,7"; null when all cores are alike. */
+    static String bigCores() {
+        int n = Runtime.getRuntime().availableProcessors();
+        long[] f = new long[n];
+        long min = Long.MAX_VALUE, max = 0;
+        for (int i = 0; i < n; i++) {
+            try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(
+                    "/sys/devices/system/cpu/cpu" + i + "/cpufreq/cpuinfo_max_freq"))) {
+                f[i] = Long.parseLong(r.readLine().trim());
+            } catch (Exception e) {
+                return null;
+            }
+            min = Math.min(min, f[i]);
+            max = Math.max(max, f[i]);
+        }
+        if (max == min) return null;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < n; i++) if (f[i] > min) sb.append(sb.length() > 0 ? "," : "").append(i);
+        // Don't go below four cores: Unreal plus Wine need the threads.
+        return sb.toString().split(",").length >= 4 ? sb.toString() : null;
     }
 
     static String setKey(String cfg, String sep, String key, String value) {
