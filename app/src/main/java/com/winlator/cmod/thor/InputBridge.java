@@ -6,9 +6,33 @@ import com.winlator.cmod.xserver.Pointer;
 import com.winlator.cmod.xserver.XKeycode;
 import com.winlator.cmod.xserver.XServer;
 
-/** Sends mouse and keyboard input to the game the same way the main touchpad does. */
+/**
+ * Sends mouse and keyboard input to the game the same way the main touchpad does.
+ * Held keys and mouse buttons are reference counted across every bridge (bottom panel and
+ * gamepad share one X server), so one source letting go of E doesn't release it for the other.
+ */
 public class InputBridge {
     private final XServer xServer;
+    /** How many bridges currently hold each key or button. */
+    private static final java.util.Map<Object, Integer> holders = new java.util.HashMap<>();
+    /** What this bridge holds. A set, so a repeated press or release from one source is harmless. */
+    private final java.util.Set<Object> mine = new java.util.HashSet<>();
+
+    /** True when this press/release should reach the X server: first holder down, last holder up. */
+    private boolean edge(Object id, boolean down) {
+        synchronized (holders) {
+            int n = holders.containsKey(id) ? holders.get(id) : 0;
+            if (down) {
+                if (!mine.add(id)) return true;          // same source pressing again: resend, as before
+                holders.put(id, n + 1);
+                return n == 0;
+            }
+            if (!mine.remove(id)) return n == 0;        // not ours: only pass through if nobody holds it
+            if (n <= 1) { holders.remove(id); return true; }
+            holders.put(id, n - 1);
+            return false;
+        }
+    }
 
     public InputBridge(XServer xServer) {
         this.xServer = xServer;
@@ -27,6 +51,7 @@ public class InputBridge {
     }
 
     public void button(Pointer.Button button, boolean down) {
+        if (!edge(button, down)) return;
         WinHandler wh = relativeHandler();
         if (wh != null) {
             int flag;
@@ -63,6 +88,7 @@ public class InputBridge {
     }
 
     public void key(XKeycode key, boolean down) {
+        if (!edge(key, down)) return;
         if (down) xServer.injectKeyPress(key);
         else xServer.injectKeyRelease(key);
     }
