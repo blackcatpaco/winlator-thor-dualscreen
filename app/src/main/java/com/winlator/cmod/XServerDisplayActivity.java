@@ -166,6 +166,7 @@ public class XServerDisplayActivity extends AppCompatActivity {
     /** Launched from the Voices of the Void launcher: no Winlator menus, back asks to quit. */
     private boolean votvMode;
     private com.winlator.cmod.thor.VotvGamepad votvGamepad;
+    private com.winlator.cmod.thor.VotvPerfMonitor votvPerfMonitor;
     private XEnvironment environment;
     private DrawerLayout drawerLayout;
     private ContainerManager containerManager;
@@ -1085,6 +1086,10 @@ public class XServerDisplayActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (votvPerfMonitor != null) {
+            votvPerfMonitor.stop();
+            votvPerfMonitor = null;
+        }
         if (bottomScreenController != null) {
             bottomScreenController.stop();
             bottomScreenController = null;
@@ -1628,6 +1633,12 @@ public class XServerDisplayActivity extends AppCompatActivity {
         // VotV has no controller support: map the gamepad to its keyboard/mouse controls.
         if (votvMode && votvGamepad == null && com.winlator.cmod.thor.VotvGamepad.isEnabled(this))
             votvGamepad = new com.winlator.cmod.thor.VotvGamepad(this, xServer);
+
+        if (votvMode && votvPerfMonitor == null && androidx.preference.PreferenceManager
+                .getDefaultSharedPreferences(this).getInt(com.winlator.cmod.thor.VotvPerfMonitor.PREF, 0) == 1) {
+            votvPerfMonitor = new com.winlator.cmod.thor.VotvPerfMonitor(this, rootView);
+            votvPerfMonitor.start();
+        }
 
         // AYN Thor: put the trackpad + hotkey panel on the bottom screen, if there is one.
         if (bottomScreenController == null && com.winlator.cmod.thor.BottomScreenController.isEnabled(this)) {
