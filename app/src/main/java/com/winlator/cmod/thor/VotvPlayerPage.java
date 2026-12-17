@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * PLAYER tab: a silhouette of the character whose face follows sanity, an ECG whose heart rate
+ * PLAYER tab: line art of the character whose face follows sanity, an ECG whose heart rate
  * follows sanity, small icons for the conditions affecting the character, and level meters for
  * health, food, sleep and sanity. Data comes from the game link's "vitals" block (ThorLink reads
  * the values the game's own HUD shows: mainPlayer.save_health/food/sleep, the light-sanity
@@ -197,16 +197,19 @@ final class VotvPlayerPage {
 
     // ---------------------------------------------------------------- silhouette
 
-    /** The character on a phosphor screen: body fills up with health, the face follows sanity. */
+    /**
+     * The character as retro terminal line art: a stocky cartoon figure in a work jumpsuit (an
+     * original drawing, no particular character), filling up with health from the boots, face
+     * following sanity. Coordinates are fractions of a box about 2.2x taller than wide.
+     */
     static final class Body extends View {
         private final VotvTheme t;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path body = new Path(), tmp = new Path();
-        private final RectF r = new RectF();
+        private final Path body = new Path(), details = new Path();
         private double health = Double.NaN;
         private int mood;
         private boolean down;
-        private float bx, by, bw, bh;
+        private float bx, by, bw, bh, hx, hy, hr;
 
         Body(Context c, VotvTheme t) { super(c); this.t = t; }
 
@@ -216,72 +219,92 @@ final class VotvPlayerPage {
             invalidate();
         }
 
+        private float X(float f) { return bx + bw * f; }
+        private float Y(float f) { return by + bh * f; }
+
+        /** Right half of the outline from the neck down to the crotch, as x-offset-from-centre, y pairs. */
+        private static final float[] HALF = {
+                0.075f, 0.238f,  0.13f, 0.248f,  0.22f, 0.262f,  0.265f, 0.30f,   // shoulder
+                0.285f, 0.36f,   0.30f, 0.44f,   0.315f, 0.52f,                    // upper arm, elbow, forearm
+                0.33f, 0.56f,    0.315f, 0.60f,  0.27f, 0.605f,  0.25f, 0.575f,    // mitt hand
+                0.245f, 0.52f,   0.23f, 0.44f,   0.205f, 0.37f,                    // inner arm up to the armpit
+                0.19f, 0.45f,    0.175f, 0.53f,  0.19f, 0.585f,                    // torso side, waist, hip
+                0.195f, 0.70f,   0.185f, 0.84f,  0.19f, 0.905f,                    // leg
+                0.225f, 0.935f,  0.235f, 0.975f, 0.17f, 0.985f, 0.035f, 0.985f,    // boot
+                0.035f, 0.91f,   0.04f, 0.75f,   0.03f, 0.64f,   0.0f, 0.615f,     // inner leg up to the crotch
+        };
+
         @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
-            bh = h * 0.92f;
-            bw = bh * 0.46f;
+            bh = h * 0.94f;
+            bw = Math.min(w * 0.98f, bh / 2.2f);
             bx = (w - bw) / 2f;
             by = (h - bh) / 2f;
+            hx = X(0.5f); hy = Y(0.125f); hr = bw * 0.19f;
+
             body.reset();
-            Path.Direction cw = Path.Direction.CW;
-            // torso, neck, legs, arms as rounded blocks merged into one outline
-            add(0.27f, 0.22f, 0.73f, 0.58f, 0.08f);
-            add(0.43f, 0.16f, 0.57f, 0.25f, 0.03f);
-            add(0.29f, 0.52f, 0.49f, 0.98f, 0.06f);
-            add(0.51f, 0.52f, 0.71f, 0.98f, 0.06f);
-            addArm(0.255f, -1);
-            addArm(0.745f, 1);
-            tmp.reset();
-            tmp.addCircle(bx + bw * 0.5f, by + bh * 0.095f, bw * 0.16f, cw);
-            body.op(tmp, Path.Op.UNION);
-        }
+            int n = HALF.length / 2;
+            // right side top to bottom, then the left side mirrored bottom to top; smoothed with midpoints
+            float[] xs = new float[n * 2], ys = new float[n * 2];
+            for (int i = 0; i < n; i++) { xs[i] = X(0.5f + HALF[i * 2]); ys[i] = Y(HALF[i * 2 + 1]); }
+            for (int i = 0; i < n; i++) { int j = n - 1 - i; xs[n + i] = X(0.5f - HALF[j * 2]); ys[n + i] = Y(HALF[j * 2 + 1]); }
+            int m = xs.length;
+            body.moveTo((xs[m - 1] + xs[0]) / 2, (ys[m - 1] + ys[0]) / 2);
+            for (int i = 0; i < m; i++) {
+                int k = (i + 1) % m;
+                body.quadTo(xs[i], ys[i], (xs[i] + xs[k]) / 2, (ys[i] + ys[k]) / 2);
+            }
+            body.close();
+            Path head = new Path();
+            head.addOval(hx - hr, hy - hr * 1.02f, hx + hr, hy + hr * 0.98f, Path.Direction.CW);
+            // ears
+            head.addOval(hx - hr * 1.12f, hy - hr * 0.18f, hx - hr * 0.86f, hy + hr * 0.3f, Path.Direction.CW);
+            head.addOval(hx + hr * 0.86f, hy - hr * 0.18f, hx + hr * 1.12f, hy + hr * 0.3f, Path.Direction.CW);
+            Path neck = new Path();
+            neck.addRect(X(0.44f), Y(0.2f), X(0.56f), Y(0.25f), Path.Direction.CW);
+            body.op(neck, Path.Op.UNION);
+            body.op(head, Path.Op.UNION);
 
-        private void add(float l, float tp, float rt, float bt, float rad) {
-            tmp.reset();
-            r.set(bx + bw * l, by + bh * tp, bx + bw * rt, by + bh * bt);
-            tmp.addRoundRect(r, bw * rad, bw * rad, Path.Direction.CW);
-            body.op(tmp, Path.Op.UNION);
-        }
-
-        /** An arm hanging slightly away from the body from the shoulder at x (fraction of width). */
-        private void addArm(float x, int side) {
-            tmp.reset();
-            float sx = bx + bw * x, sy = by + bh * 0.24f;
-            r.set(sx - bw * 0.075f, sy, sx + bw * 0.075f, sy + bh * 0.36f);
-            tmp.addRoundRect(r, bw * 0.07f, bw * 0.07f, Path.Direction.CW);
-            android.graphics.Matrix m = new android.graphics.Matrix();
-            m.setRotate(-side * 9f, sx, sy + bw * 0.05f);
-            tmp.transform(m);
-            body.op(tmp, Path.Op.UNION);
+            // jumpsuit seams: collar, zip, belt and buckle, cuffs, knees, boot tops, short hair line
+            details.reset();
+            details.moveTo(X(0.40f), Y(0.245f)); details.lineTo(X(0.5f), Y(0.30f)); details.lineTo(X(0.60f), Y(0.245f));
+            details.moveTo(X(0.5f), Y(0.30f)); details.lineTo(X(0.5f), Y(0.52f));
+            details.moveTo(X(0.33f), Y(0.535f)); details.lineTo(X(0.67f), Y(0.535f));
+            details.moveTo(X(0.33f), Y(0.565f)); details.lineTo(X(0.67f), Y(0.565f));
+            details.addRect(X(0.465f), Y(0.53f), X(0.535f), Y(0.57f), Path.Direction.CW);
+            for (int s = -1; s <= 1; s += 2) {
+                details.moveTo(X(0.5f + s * 0.245f), Y(0.545f)); details.lineTo(X(0.5f + s * 0.318f), Y(0.53f));   // cuff
+                details.moveTo(X(0.5f + s * 0.06f), Y(0.76f)); details.quadTo(X(0.5f + s * 0.11f), Y(0.77f), X(0.5f + s * 0.17f), Y(0.76f)); // knee
+                details.moveTo(X(0.5f + s * 0.04f), Y(0.905f)); details.lineTo(X(0.5f + s * 0.19f), Y(0.905f));  // boot top
+                details.moveTo(X(0.5f + s * 0.16f), Y(0.33f)); details.quadTo(X(0.5f + s * 0.12f), Y(0.36f), X(0.5f + s * 0.16f), Y(0.40f)); // chest pocket
+            }
+            // cropped hair line across the top of the head
+            details.moveTo(hx - hr * 0.92f, hy - hr * 0.25f);
+            details.cubicTo(hx - hr * 0.8f, hy - hr * 1.0f, hx + hr * 0.7f, hy - hr * 1.15f, hx + hr * 0.94f, hy - hr * 0.3f);
+            details.moveTo(hx - hr * 0.35f, hy - hr * 0.95f); details.quadTo(hx - hr * 0.1f, hy - hr * 0.7f, hx + hr * 0.05f, hy - hr * 0.72f);
         }
 
         @Override protected void onDraw(Canvas c) {
             float w = getWidth(), h = getHeight();
             int mainCol = down ? VotvTheme.RED : VotvTheme.GREEN;
-            // scanlines
             p.setStyle(Paint.Style.FILL);
             p.setColor(Color.argb(18, 109, 255, 168));
             for (float y = 0; y < h; y += t.px(6)) c.drawRect(0, y, w, y + t.px(2), p);
 
-            // twitch when breaking down
-            float jx = 0, jy = 0;
-            if (mood == 2) {
-                long n = SystemClock.uptimeMillis() / 90;
-                jx = (float) Math.sin(n * 2.3) * t.px(3);
-                jy = (float) Math.cos(n * 1.7) * t.px(2);
-            }
+            // a faint tremble when sanity is gone
+            float jx = 0;
+            if (mood == 2) jx = (float) Math.sin(SystemClock.uptimeMillis() / 60.0) * t.px(1.5f);
             c.save();
-            c.translate(jx, jy);
+            c.translate(jx, 0);
 
-            // health fill from the feet up
             c.save();
             c.clipPath(body);
-            p.setColor(Color.argb(60, Color.red(mainCol), Color.green(mainCol), Color.blue(mainCol)));
+            p.setColor(Color.argb(45, Color.red(mainCol), Color.green(mainCol), Color.blue(mainCol)));
             c.drawRect(0, 0, w, h, p);
             if (!Double.isNaN(health)) {
                 float top = by + bh * (1f - (float) Math.max(0, Math.min(1, health)));
                 int fill = health < 0.25 ? VotvTheme.RED : mainCol;
-                p.setShader(new LinearGradient(0, top, 0, by + bh, Color.argb(170, Color.red(fill), Color.green(fill), Color.blue(fill)),
-                        Color.argb(90, Color.red(fill), Color.green(fill), Color.blue(fill)), Shader.TileMode.CLAMP));
+                p.setShader(new LinearGradient(0, top, 0, by + bh, Color.argb(150, Color.red(fill), Color.green(fill), Color.blue(fill)),
+                        Color.argb(80, Color.red(fill), Color.green(fill), Color.blue(fill)), Shader.TileMode.CLAMP));
                 c.drawRect(0, top, w, h, p);
                 p.setShader(null);
                 p.setColor(fill);
@@ -290,83 +313,105 @@ final class VotvPlayerPage {
             }
             c.restore();
 
-            // outline with glow
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeJoin(Paint.Join.ROUND);
-            p.setColor(Color.argb(70, Color.red(mainCol), Color.green(mainCol), Color.blue(mainCol)));
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setColor(Color.argb(60, Color.red(mainCol), Color.green(mainCol), Color.blue(mainCol)));
             p.setStrokeWidth(t.px(10));
             c.drawPath(body, p);
             p.setColor(mainCol);
-            p.setStrokeWidth(t.px(3));
+            p.setStrokeWidth(t.px(3.5f));
             c.drawPath(body, p);
+            p.setStrokeWidth(t.px(2));
+            c.drawPath(details, p);
 
-            drawFace(c, bx + bw * 0.5f, by + bh * 0.095f, bw * 0.16f);
+            drawFace(c, mainCol);
             c.restore();
-            if (mood == 2) postInvalidateDelayed(90);
+            if (mood == 2) postInvalidateDelayed(120);
         }
 
-        private void drawFace(Canvas c, float cx, float cy, float r) {
-            int ink = Color.parseColor("#041008");
-            p.setStyle(Paint.Style.FILL);
-            p.setColor(down ? VotvTheme.RED : VotvTheme.GREEN);
-            c.drawCircle(cx, cy, r * 0.96f, p);
-            p.setColor(ink);
+        private void drawFace(Canvas c, int col) {
+            float cx = hx, cy = hy + hr * 0.08f, r = hr;
+            p.setColor(col);
+            p.setStyle(Paint.Style.STROKE);
             p.setStrokeCap(Paint.Cap.ROUND);
-            float ey = cy - r * 0.22f, ex = r * 0.38f;
+            p.setStrokeWidth(r * 0.08f);
+            float ey = cy - r * 0.12f, ex = r * 0.36f;
+            Path m = new Path();
             if (down) {
-                // X eyes, flat mouth
-                p.setStyle(Paint.Style.STROKE);
-                p.setStrokeWidth(r * 0.13f);
                 for (int s = -1; s <= 1; s += 2) {
-                    float x = cx + s * ex, d = r * 0.14f;
+                    float x = cx + s * ex, d = r * 0.12f;
                     c.drawLine(x - d, ey - d, x + d, ey + d, p);
                     c.drawLine(x - d, ey + d, x + d, ey - d, p);
                 }
-                c.drawLine(cx - r * 0.35f, cy + r * 0.42f, cx + r * 0.35f, cy + r * 0.42f, p);
+                c.drawLine(cx - r * 0.3f, cy + r * 0.45f, cx + r * 0.3f, cy + r * 0.45f, p);
                 return;
             }
-            Path m = new Path();
+            // nose
+            m.moveTo(cx - r * 0.02f, cy + r * 0.0f);
+            m.quadTo(cx + r * 0.12f, cy + r * 0.12f, cx - r * 0.04f, cy + r * 0.2f);
+            c.drawPath(m, p);
+            m.reset();
             if (mood == 0) {
-                c.drawCircle(cx - ex, ey, r * 0.12f, p);
-                c.drawCircle(cx + ex, ey, r * 0.12f, p);
+                p.setStyle(Paint.Style.FILL);
+                c.drawOval(cx - ex - r * 0.07f, ey - r * 0.12f, cx - ex + r * 0.07f, ey + r * 0.1f, p);
+                c.drawOval(cx + ex - r * 0.07f, ey - r * 0.12f, cx + ex + r * 0.07f, ey + r * 0.1f, p);
                 p.setStyle(Paint.Style.STROKE);
-                p.setStrokeWidth(r * 0.13f);
-                m.moveTo(cx - r * 0.45f, cy + r * 0.22f);
-                m.quadTo(cx, cy + r * 0.72f, cx + r * 0.45f, cy + r * 0.22f);
+                c.drawLine(cx - ex - r * 0.13f, ey - r * 0.27f, cx - ex + r * 0.12f, ey - r * 0.3f, p);
+                c.drawLine(cx + ex + r * 0.13f, ey - r * 0.27f, cx + ex - r * 0.12f, ey - r * 0.3f, p);
+                m.moveTo(cx - r * 0.36f, cy + r * 0.36f);
+                m.quadTo(cx, cy + r * 0.66f, cx + r * 0.36f, cy + r * 0.36f);
                 c.drawPath(m, p);
             } else if (mood == 1) {
-                c.drawCircle(cx - ex, ey, r * 0.11f, p);
-                c.drawCircle(cx + ex, ey, r * 0.11f, p);
+                p.setStyle(Paint.Style.FILL);
+                c.drawOval(cx - ex - r * 0.06f, ey - r * 0.09f, cx - ex + r * 0.06f, ey + r * 0.09f, p);
+                c.drawOval(cx + ex - r * 0.06f, ey - r * 0.09f, cx + ex + r * 0.06f, ey + r * 0.09f, p);
                 p.setStyle(Paint.Style.STROKE);
-                p.setStrokeWidth(r * 0.11f);
-                // worried brows
-                c.drawLine(cx - ex - r * 0.18f, ey - r * 0.24f, cx - ex + r * 0.16f, ey - r * 0.34f, p);
-                c.drawLine(cx + ex + r * 0.18f, ey - r * 0.24f, cx + ex - r * 0.16f, ey - r * 0.34f, p);
-                p.setStrokeWidth(r * 0.13f);
-                m.moveTo(cx - r * 0.38f, cy + r * 0.52f);
-                m.quadTo(cx, cy + r * 0.30f, cx + r * 0.38f, cy + r * 0.52f);
+                // worried brows, raised in the middle
+                c.drawLine(cx - ex - r * 0.15f, ey - r * 0.22f, cx - ex + r * 0.12f, ey - r * 0.32f, p);
+                c.drawLine(cx + ex + r * 0.15f, ey - r * 0.22f, cx + ex - r * 0.12f, ey - r * 0.32f, p);
+                m.moveTo(cx - r * 0.28f, cy + r * 0.52f);
+                m.quadTo(cx, cy + r * 0.38f, cx + r * 0.28f, cy + r * 0.52f);
                 c.drawPath(m, p);
             } else {
-                // wide staring eyes of different sizes, pinprick pupils, jagged grin
-                p.setStyle(Paint.Style.STROKE);
-                p.setStrokeWidth(r * 0.09f);
-                c.drawCircle(cx - ex, ey, r * 0.24f, p);
-                c.drawCircle(cx + ex, ey - r * 0.03f, r * 0.30f, p);
-                p.setStyle(Paint.Style.FILL);
-                c.drawCircle(cx - ex + r * 0.05f, ey, r * 0.06f, p);
-                c.drawCircle(cx + ex - r * 0.06f, ey + r * 0.02f, r * 0.06f, p);
-                p.setStyle(Paint.Style.STROKE);
-                p.setStrokeWidth(r * 0.10f);
-                c.drawLine(cx - ex - r * 0.26f, ey - r * 0.44f, cx - ex + r * 0.22f, ey - r * 0.30f, p);
-                c.drawLine(cx + ex + r * 0.30f, ey - r * 0.50f, cx + ex - r * 0.22f, ey - r * 0.40f, p);
-                float y0 = cy + r * 0.42f;
-                m.moveTo(cx - r * 0.55f, y0 - r * 0.10f);
-                int teeth = 6;
-                for (int i = 1; i <= teeth; i++) {
-                    float x = cx - r * 0.55f + i * (r * 1.1f / teeth);
-                    m.lineTo(x, y0 + ((i % 2 == 0) ? -r * 0.12f : r * 0.14f));
+                // in pain: eyes screwed shut, brows knotted up in the middle, gritted teeth, sweat
+                for (int s = -1; s <= 1; s += 2) {
+                    float x = cx + s * ex;
+                    m.reset();   // squeezed eye: a chevron pointing to the nose
+                    m.moveTo(x - s * r * 0.13f, ey - r * 0.08f);
+                    m.lineTo(x + s * r * 0.06f, ey);
+                    m.lineTo(x - s * r * 0.13f, ey + r * 0.07f);
+                    c.drawPath(m, p);
+                    c.drawLine(x + s * r * 0.17f, ey - r * 0.16f, x - s * r * 0.1f, ey - r * 0.36f, p);  // brow
                 }
+                // creases between the brows and on the forehead
+                p.setStrokeWidth(r * 0.05f);
+                c.drawLine(cx - r * 0.05f, ey - r * 0.36f, cx - r * 0.07f, ey - r * 0.22f, p);
+                c.drawLine(cx + r * 0.05f, ey - r * 0.36f, cx + r * 0.07f, ey - r * 0.22f, p);
+                m.reset();
+                m.moveTo(cx - r * 0.3f, cy - r * 0.62f); m.quadTo(cx, cy - r * 0.68f, cx + r * 0.3f, cy - r * 0.62f);
                 c.drawPath(m, p);
+                p.setStrokeWidth(r * 0.08f);
+                // gritted teeth: a wide mouth, corners pulled down, with tooth lines
+                RectF mouth = new RectF(cx - r * 0.38f, cy + r * 0.32f, cx + r * 0.38f, cy + r * 0.56f);
+                m.reset();
+                m.moveTo(mouth.left, mouth.bottom + r * 0.04f);
+                m.quadTo(cx, mouth.top - r * 0.08f, mouth.right, mouth.bottom + r * 0.04f);
+                m.quadTo(cx, mouth.bottom + r * 0.02f, mouth.left, mouth.bottom + r * 0.04f);
+                m.close();
+                c.drawPath(m, p);
+                p.setStrokeWidth(r * 0.045f);
+                float midY = mouth.centerY() + r * 0.04f;
+                c.drawLine(mouth.left + r * 0.08f, midY, mouth.right - r * 0.08f, midY, p);
+                for (int i = -2; i <= 2; i++) c.drawLine(cx + i * r * 0.13f, mouth.top + r * 0.05f, cx + i * r * 0.13f, mouth.bottom - r * 0.0f, p);
+                // a bead of sweat at the temple
+                p.setStyle(Paint.Style.FILL);
+                Path d = new Path();
+                float sx = cx + r * 0.78f, sy = cy - r * 0.35f, ss = r * 0.12f;
+                d.moveTo(sx, sy - ss * 1.6f);
+                d.quadTo(sx + ss, sy, sx, sy + ss);
+                d.quadTo(sx - ss, sy, sx, sy - ss * 1.6f);
+                c.drawPath(d, p);
             }
         }
     }
@@ -418,7 +463,7 @@ final class VotvPlayerPage {
             c.drawText(active ? (down ? "FLATLINE" : "HR " + b + " BPM") : "HR --", t.px(14), t.px(30), p);
             p.setTextAlign(Paint.Align.RIGHT);
             p.setColor(VotvTheme.DIM);
-            c.drawText(mood == 2 ? "SANITY: CRITICAL" : mood == 1 ? "SANITY: UNEASY" : "SANITY: STABLE", w - t.px(14), t.px(30), p);
+            c.drawText(mood == 2 ? "SANITY: BREAKING" : mood == 1 ? "SANITY: UNEASY" : "SANITY: STABLE", w - t.px(14), t.px(30), p);
             p.setTextAlign(Paint.Align.LEFT);
 
             float mid = h * 0.62f, amp = h * 0.42f;
@@ -517,7 +562,8 @@ final class VotvPlayerPage {
                 case "foodPoison": case "nausea": return Color.parseColor("#9be05a");
                 case "sleepy": case ":exhausted": case ":air": return SLEEP;
                 case "lsd": return SANITY;
-                case "poo": case ":coffee": return Color.parseColor("#d9a066");
+                case "poo": return Color.parseColor("#e6e2d3");
+                case ":coffee": return Color.parseColor("#d9a066");
                 case ":radiation": return Color.parseColor("#ffe14a");
                 default: return VotvTheme.AMBER;
             }
@@ -585,14 +631,26 @@ final class VotvPlayerPage {
                     c.drawCircle(cx, cy, s * 0.14f, p);
                     break;
                 }
-                case "poo": { // stacked swirl
+                case "poo": { // toilet, side view: tank at the back, seat, bowl, pedestal
                     p.setStyle(Paint.Style.FILL);
-                    c.drawRoundRect(cx - s * 0.9f, cy + s * 0.25f, cx + s * 0.9f, cy + s * 0.85f, s * 0.3f, s * 0.3f, p);
-                    c.drawRoundRect(cx - s * 0.65f, cy - s * 0.2f, cx + s * 0.65f, cy + s * 0.35f, s * 0.27f, s * 0.27f, p);
-                    c.drawRoundRect(cx - s * 0.38f, cy - s * 0.62f, cx + s * 0.38f, cy - s * 0.1f, s * 0.24f, s * 0.24f, p);
-                    path.moveTo(cx - s * 0.1f, cy - s * 0.6f);
-                    path.quadTo(cx + s * 0.1f, cy - s * 1.0f, cx + s * 0.25f, cy - s * 0.95f);
+                    c.drawRoundRect(cx - s * 0.95f, cy - s * 0.95f, cx - s * 0.4f, cy - s * 0.05f, s * 0.12f, s * 0.12f, p);   // tank
+                    c.drawRoundRect(cx - s * 1.02f, cy - s * 1.05f, cx - s * 0.33f, cy - s * 0.88f, s * 0.06f, s * 0.06f, p);  // tank lid
+                    c.drawRoundRect(cx - s * 0.5f, cy - s * 0.12f, cx + s * 0.95f, cy + s * 0.06f, s * 0.08f, s * 0.08f, p);   // seat
+                    path.moveTo(cx - s * 0.45f, cy + s * 0.02f);   // bowl curving down into the pedestal
+                    path.lineTo(cx + s * 0.9f, cy + s * 0.02f);
+                    path.cubicTo(cx + s * 0.85f, cy + s * 0.45f, cx + s * 0.5f, cy + s * 0.55f, cx + s * 0.25f, cy + s * 0.6f);
+                    path.lineTo(cx + s * 0.35f, cy + s * 0.85f);
+                    path.lineTo(cx - s * 0.4f, cy + s * 0.85f);
+                    path.lineTo(cx - s * 0.25f, cy + s * 0.5f);
+                    path.cubicTo(cx - s * 0.4f, cy + s * 0.4f, cx - s * 0.45f, cy + s * 0.25f, cx - s * 0.45f, cy + s * 0.02f);
+                    path.close();
                     c.drawPath(path, p);
+                    c.drawRoundRect(cx - s * 0.55f, cy + s * 0.82f, cx + s * 0.5f, cy + s * 0.95f, s * 0.05f, s * 0.05f, p);   // foot
+                    p.setColor(hole);
+                    c.drawRoundRect(cx - s * 0.85f, cy - s * 0.72f, cx - s * 0.62f, cy - s * 0.62f, s * 0.04f, s * 0.04f, p);  // flush lever
+                    p.setStyle(Paint.Style.STROKE);
+                    p.setStrokeWidth(s * 0.06f);
+                    c.drawLine(cx - s * 0.4f, cy + s * 0.18f, cx + s * 0.6f, cy + s * 0.18f, p);   // rim line
                     break;
                 }
                 case "vaccine": case "vaccine_a": { // syringe

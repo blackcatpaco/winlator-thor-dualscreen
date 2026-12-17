@@ -108,7 +108,7 @@ public class PanelScreenshotTest {
                 + "\"vitals\":{\"health\":72,\"maxHealth\":100,\"food\":18,\"sleep\":55,\"sanity\":0.64,\"sanityOn\":true,"
                 + "\"sanityTier\":1,\"coffee\":40,\"radiation\":0,\"air\":100,\"burning\":false,\"exhausted\":false,"
                 + "\"underwater\":false,\"dead\":false,\"ragdoll\":false,"
-                + "\"effects\":[{\"name\":\"foodPoison\",\"time\":95,\"max\":0,\"strength\":1},{\"name\":\"nausea\",\"time\":40,\"max\":0,\"strength\":0.5}]}}");
+                + "\"effects\":[{\"name\":\"foodPoison\",\"time\":95,\"max\":0,\"strength\":1},{\"name\":\"nausea\",\"time\":40,\"max\":0,\"strength\":0.5},{\"name\":\"poo\",\"time\":60,\"max\":0,\"strength\":1}]}}");
         Field f = VotvPanel.class.getDeclaredField("linkListener");
         f.setAccessible(true);
         ((GameLink.Listener) f.get(panel)).onState(s);
