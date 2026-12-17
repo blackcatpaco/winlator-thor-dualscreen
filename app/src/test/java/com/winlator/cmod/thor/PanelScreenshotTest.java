@@ -64,6 +64,18 @@ public class PanelScreenshotTest {
             if (liveData) injectLive(panel, null);
             shot(root, new File(out, names[i] + ".png"));
         }
+        if (liveData) {
+            // PLAYER tab at its worst: sanity breaking, bleeding, burning, underwater
+            showTab.invoke(panel, 1);
+            ShadowLooper.idleMainLooper();
+            JSONObject bad = new JSONObject("{\"game\":true,\"vitals\":{\"health\":19,\"maxHealth\":100,\"food\":9,\"sleep\":7,"
+                    + "\"sanity\":0.12,\"sanityOn\":true,\"sanityTier\":2,\"radiation\":2.4,\"air\":35,\"underwater\":true,"
+                    + "\"burning\":true,\"exhausted\":true,\"effects\":[{\"name\":\"bloodLoss\",\"time\":30},{\"name\":\"lsd\",\"time\":200}]}}");
+            Field lf = VotvPanel.class.getDeclaredField("linkListener");
+            lf.setAccessible(true);
+            ((GameLink.Listener) lf.get(panel)).onState(bad);
+            shot(root, new File(out, "1-player-critical.png"));
+        }
         // PortaSTOLAS: each console page, as it comes up when the player walks up to that console
         showTab.invoke(panel, 0);
         Field st = VotvPanel.class.getDeclaredField("stolas");
