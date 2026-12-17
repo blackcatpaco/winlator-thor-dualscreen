@@ -198,7 +198,7 @@ final class VotvPlayerPage {
     // ---------------------------------------------------------------- silhouette
 
     /**
-     * The character as retro terminal line art: a stocky cartoon figure in a work jumpsuit (an
+     * The character as retro terminal line art: a plain cartoon figure in a work jumpsuit (an
      * original drawing, no particular character), filling up with health from the boots, face
      * following sanity. Coordinates are fractions of a box about 2.2x taller than wide.
      */
@@ -224,11 +224,11 @@ final class VotvPlayerPage {
 
         /** Right half of the outline from the neck down to the crotch, as x-offset-from-centre, y pairs. */
         private static final float[] HALF = {
-                0.075f, 0.238f,  0.13f, 0.248f,  0.22f, 0.262f,  0.265f, 0.30f,   // shoulder
+                0.075f, 0.238f,  0.13f, 0.248f,  0.21f, 0.262f,  0.258f, 0.30f,   // shoulder
                 0.285f, 0.36f,   0.30f, 0.44f,   0.315f, 0.52f,                    // upper arm, elbow, forearm
                 0.33f, 0.56f,    0.315f, 0.60f,  0.27f, 0.605f,  0.25f, 0.575f,    // mitt hand
                 0.245f, 0.52f,   0.23f, 0.44f,   0.205f, 0.37f,                    // inner arm up to the armpit
-                0.19f, 0.45f,    0.175f, 0.53f,  0.19f, 0.585f,                    // torso side, waist, hip
+                0.20f, 0.45f,    0.198f, 0.53f,  0.198f, 0.585f,                    // torso side, waist, hip
                 0.195f, 0.70f,   0.185f, 0.84f,  0.19f, 0.905f,                    // leg
                 0.225f, 0.935f,  0.235f, 0.975f, 0.17f, 0.985f, 0.035f, 0.985f,    // boot
                 0.035f, 0.91f,   0.04f, 0.75f,   0.03f, 0.64f,   0.0f, 0.615f,     // inner leg up to the crotch
@@ -264,7 +264,7 @@ final class VotvPlayerPage {
             body.op(neck, Path.Op.UNION);
             body.op(head, Path.Op.UNION);
 
-            // jumpsuit seams: collar, zip, belt and buckle, cuffs, knees, boot tops, short hair line
+            // jumpsuit seams: collar, zip, belt and buckle, cuffs, knees, boot tops
             details.reset();
             details.moveTo(X(0.40f), Y(0.245f)); details.lineTo(X(0.5f), Y(0.30f)); details.lineTo(X(0.60f), Y(0.245f));
             details.moveTo(X(0.5f), Y(0.30f)); details.lineTo(X(0.5f), Y(0.52f));
@@ -275,12 +275,7 @@ final class VotvPlayerPage {
                 details.moveTo(X(0.5f + s * 0.245f), Y(0.545f)); details.lineTo(X(0.5f + s * 0.318f), Y(0.53f));   // cuff
                 details.moveTo(X(0.5f + s * 0.06f), Y(0.76f)); details.quadTo(X(0.5f + s * 0.11f), Y(0.77f), X(0.5f + s * 0.17f), Y(0.76f)); // knee
                 details.moveTo(X(0.5f + s * 0.04f), Y(0.905f)); details.lineTo(X(0.5f + s * 0.19f), Y(0.905f));  // boot top
-                details.moveTo(X(0.5f + s * 0.16f), Y(0.33f)); details.quadTo(X(0.5f + s * 0.12f), Y(0.36f), X(0.5f + s * 0.16f), Y(0.40f)); // chest pocket
             }
-            // cropped hair line across the top of the head
-            details.moveTo(hx - hr * 0.92f, hy - hr * 0.25f);
-            details.cubicTo(hx - hr * 0.8f, hy - hr * 1.0f, hx + hr * 0.7f, hy - hr * 1.15f, hx + hr * 0.94f, hy - hr * 0.3f);
-            details.moveTo(hx - hr * 0.35f, hy - hr * 0.95f); details.quadTo(hx - hr * 0.1f, hy - hr * 0.7f, hx + hr * 0.05f, hy - hr * 0.72f);
         }
 
         @Override protected void onDraw(Canvas c) {
@@ -374,43 +369,42 @@ final class VotvPlayerPage {
                 m.quadTo(cx, cy + r * 0.38f, cx + r * 0.28f, cy + r * 0.52f);
                 c.drawPath(m, p);
             } else {
-                // in pain: eyes screwed shut, brows knotted up in the middle, gritted teeth, sweat
-                for (int s = -1; s <= 1; s += 2) {
-                    float x = cx + s * ex;
-                    m.reset();   // squeezed eye: a chevron pointing to the nose
-                    m.moveTo(x - s * r * 0.13f, ey - r * 0.08f);
-                    m.lineTo(x + s * r * 0.06f, ey);
-                    m.lineTo(x - s * r * 0.13f, ey + r * 0.07f);
+                // in pain: brows pushed up hard in the middle, eyes shut tight, mouth open and
+                // dragged down at the corners, a tear running down one cheek
+                for (int sd = -1; sd <= 1; sd += 2) {
+                    float x = cx + sd * ex;
+                    c.drawLine(x + sd * r * 0.17f, ey - r * 0.17f, x - sd * r * 0.12f, ey - r * 0.38f, p);   // brow
+                    m.reset();   // shut eye: an arc bowed upward
+                    m.moveTo(x - r * 0.12f, ey + r * 0.03f);
+                    m.quadTo(x, ey - r * 0.1f, x + r * 0.12f, ey + r * 0.03f);
                     c.drawPath(m, p);
-                    c.drawLine(x + s * r * 0.17f, ey - r * 0.16f, x - s * r * 0.1f, ey - r * 0.36f, p);  // brow
                 }
-                // creases between the brows and on the forehead
                 p.setStrokeWidth(r * 0.05f);
-                c.drawLine(cx - r * 0.05f, ey - r * 0.36f, cx - r * 0.07f, ey - r * 0.22f, p);
-                c.drawLine(cx + r * 0.05f, ey - r * 0.36f, cx + r * 0.07f, ey - r * 0.22f, p);
-                m.reset();
-                m.moveTo(cx - r * 0.3f, cy - r * 0.62f); m.quadTo(cx, cy - r * 0.68f, cx + r * 0.3f, cy - r * 0.62f);
-                c.drawPath(m, p);
+                for (int sd = -1; sd <= 1; sd += 2) {   // squeeze lines under each eye
+                    float x = cx + sd * ex;
+                    c.drawLine(x - r * 0.07f, ey + r * 0.11f, x + r * 0.07f, ey + r * 0.11f, p);
+                }
+                c.drawLine(cx - r * 0.05f, ey - r * 0.4f, cx - r * 0.03f, ey - r * 0.27f, p);   // crease between the brows
+                c.drawLine(cx + r * 0.05f, ey - r * 0.4f, cx + r * 0.03f, ey - r * 0.27f, p);
                 p.setStrokeWidth(r * 0.08f);
-                // gritted teeth: a wide mouth, corners pulled down, with tooth lines
-                RectF mouth = new RectF(cx - r * 0.38f, cy + r * 0.32f, cx + r * 0.38f, cy + r * 0.56f);
-                m.reset();
-                m.moveTo(mouth.left, mouth.bottom + r * 0.04f);
-                m.quadTo(cx, mouth.top - r * 0.08f, mouth.right, mouth.bottom + r * 0.04f);
-                m.quadTo(cx, mouth.bottom + r * 0.02f, mouth.left, mouth.bottom + r * 0.04f);
+                m.reset();   // open, downturned mouth
+                m.moveTo(cx - r * 0.3f, cy + r * 0.58f);
+                m.cubicTo(cx - r * 0.22f, cy + r * 0.3f, cx + r * 0.22f, cy + r * 0.3f, cx + r * 0.3f, cy + r * 0.58f);
+                m.quadTo(cx, cy + r * 0.5f, cx - r * 0.3f, cy + r * 0.58f);
                 m.close();
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(Color.parseColor("#06100b"));
                 c.drawPath(m, p);
-                p.setStrokeWidth(r * 0.045f);
-                float midY = mouth.centerY() + r * 0.04f;
-                c.drawLine(mouth.left + r * 0.08f, midY, mouth.right - r * 0.08f, midY, p);
-                for (int i = -2; i <= 2; i++) c.drawLine(cx + i * r * 0.13f, mouth.top + r * 0.05f, cx + i * r * 0.13f, mouth.bottom - r * 0.0f, p);
-                // a bead of sweat at the temple
+                p.setColor(col);
+                p.setStyle(Paint.Style.STROKE);
+                c.drawPath(m, p);
+                // tear
                 p.setStyle(Paint.Style.FILL);
                 Path d = new Path();
-                float sx = cx + r * 0.78f, sy = cy - r * 0.35f, ss = r * 0.12f;
-                d.moveTo(sx, sy - ss * 1.6f);
+                float sx = cx + ex + r * 0.04f, sy = ey + r * 0.36f, ss = r * 0.09f;
+                d.moveTo(sx, sy - ss * 1.7f);
                 d.quadTo(sx + ss, sy, sx, sy + ss);
-                d.quadTo(sx - ss, sy, sx, sy - ss * 1.6f);
+                d.quadTo(sx - ss, sy, sx, sy - ss * 1.7f);
                 c.drawPath(d, p);
             }
         }
@@ -769,6 +763,8 @@ final class VotvPlayerPage {
         int g = t.px(18);
         LinearLayout page = new LinearLayout(ctx);
         page.setOrientation(LinearLayout.HORIZONTAL);
+        // keep both panels clear of the corner brackets in the screen's rounded bottom corners
+        page.setPadding(t.px(26), 0, t.px(26), t.px(34));
 
         // left: the subject on a phosphor screen, condition icons beside it, ECG underneath
         LinearLayout left = col(ctx);
