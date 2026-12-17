@@ -45,7 +45,7 @@ final class VotvPlayerPage {
     /** Status effects by list_effects row name, then conditions worked out from the vitals. */
     static final Cond[] CONDS = {
             new Cond("bloodLoss", "BLEEDING"), new Cond("foodPoison", "POISONED"), new Cond("nausea", "NAUSEA"),
-            new Cond("sleepy", "SLEEPY"), new Cond("lsd", "LSD"), new Cond("poo", "BOWELS"),
+            new Cond("sleepy", "SLEEPY"), new Cond("lsd", "LSD"), new Cond("poo", "TOILET"),
             new Cond("vaccine", "VACCINE"), new Cond("vaccine_a", "AFTER VAX"),
             new Cond(":burning", "BURNING"), new Cond(":radiation", "RADIATION"), new Cond(":air", "LOW AIR"),
             new Cond(":starving", "STARVING"), new Cond(":exhausted", "EXHAUSTED"), new Cond(":coffee", "CAFFEINE"),
@@ -198,14 +198,14 @@ final class VotvPlayerPage {
     // ---------------------------------------------------------------- silhouette
 
     /**
-     * The character as retro terminal line art: a plain cartoon figure in a work jumpsuit (an
-     * original drawing, no particular character), filling up with health from the boots, face
+     * The character as retro terminal line art: a plain cartoon figure (an original drawing,
+     * no particular character), filling up with health from the boots, face
      * following sanity. Coordinates are fractions of a box about 2.2x taller than wide.
      */
     static final class Body extends View {
         private final VotvTheme t;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path body = new Path(), details = new Path();
+        private final Path body = new Path();
         private double health = Double.NaN;
         private int mood;
         private boolean down;
@@ -256,26 +256,10 @@ final class VotvPlayerPage {
             body.close();
             Path head = new Path();
             head.addOval(hx - hr, hy - hr * 1.02f, hx + hr, hy + hr * 0.98f, Path.Direction.CW);
-            // ears
-            head.addOval(hx - hr * 1.12f, hy - hr * 0.18f, hx - hr * 0.86f, hy + hr * 0.3f, Path.Direction.CW);
-            head.addOval(hx + hr * 0.86f, hy - hr * 0.18f, hx + hr * 1.12f, hy + hr * 0.3f, Path.Direction.CW);
             Path neck = new Path();
             neck.addRect(X(0.44f), Y(0.2f), X(0.56f), Y(0.25f), Path.Direction.CW);
             body.op(neck, Path.Op.UNION);
             body.op(head, Path.Op.UNION);
-
-            // jumpsuit seams: collar, zip, belt and buckle, cuffs, knees, boot tops
-            details.reset();
-            details.moveTo(X(0.40f), Y(0.245f)); details.lineTo(X(0.5f), Y(0.30f)); details.lineTo(X(0.60f), Y(0.245f));
-            details.moveTo(X(0.5f), Y(0.30f)); details.lineTo(X(0.5f), Y(0.52f));
-            details.moveTo(X(0.33f), Y(0.535f)); details.lineTo(X(0.67f), Y(0.535f));
-            details.moveTo(X(0.33f), Y(0.565f)); details.lineTo(X(0.67f), Y(0.565f));
-            details.addRect(X(0.465f), Y(0.53f), X(0.535f), Y(0.57f), Path.Direction.CW);
-            for (int s = -1; s <= 1; s += 2) {
-                details.moveTo(X(0.5f + s * 0.245f), Y(0.545f)); details.lineTo(X(0.5f + s * 0.318f), Y(0.53f));   // cuff
-                details.moveTo(X(0.5f + s * 0.06f), Y(0.76f)); details.quadTo(X(0.5f + s * 0.11f), Y(0.77f), X(0.5f + s * 0.17f), Y(0.76f)); // knee
-                details.moveTo(X(0.5f + s * 0.04f), Y(0.905f)); details.lineTo(X(0.5f + s * 0.19f), Y(0.905f));  // boot top
-            }
         }
 
         @Override protected void onDraw(Canvas c) {
@@ -317,8 +301,6 @@ final class VotvPlayerPage {
             p.setColor(mainCol);
             p.setStrokeWidth(t.px(3.5f));
             c.drawPath(body, p);
-            p.setStrokeWidth(t.px(2));
-            c.drawPath(details, p);
 
             drawFace(c, mainCol);
             c.restore();
