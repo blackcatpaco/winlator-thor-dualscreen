@@ -37,13 +37,13 @@ import java.util.Locale;
  * Design: /second-screen/DESIGN.md in the project files.
  */
 public class VotvPanel implements BottomPanel {
-    private static final String[] TABS = {"STOLAS", "MAP", "BASE", "KIT", "GAME"};
-    private static final int STOLAS_TAB = 0, MAP_TAB = 1, BASE_TAB = 2, KIT_TAB = 3, SETUP_TAB = 4;
+    private static final String[] TABS = {"STOLAS", "PLAYER", "MAP", "BASE", "KIT", "GAME"};
+    private static final int STOLAS_TAB = 0, PLAYER_TAB = 1, MAP_TAB = 2, BASE_TAB = 3, KIT_TAB = 4, SETUP_TAB = 5;
     /** After walking away from a console, how long before an auto-opened STOLAS page hands back. */
     private static final long AUTO_RETURN_MS = 2500;
     private static final String PREF_NOTES = "thor_votv_notes";
     private static final String PREF_JOBS = "thor_votv_jobs";
-    private static final String PREF_TAB = "thor_votv_tab2";
+    private static final String PREF_TAB = "thor_votv_tab3";
 
     private Context ctx;
     private VotvTheme t;
@@ -246,6 +246,7 @@ public class VotvPanel implements BottomPanel {
         }
         View page;
         switch (idx) {
+            case PLAYER_TAB: page = VotvPlayerPage.build(ctx, t, link != null, this::onLive); break;
             case MAP_TAB: page = mapPage(); break;
             case BASE_TAB: page = basePage(); break;
             case KIT_TAB: page = kitPage(); break;

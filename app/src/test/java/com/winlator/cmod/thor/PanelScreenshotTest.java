@@ -57,7 +57,7 @@ public class PanelScreenshotTest {
         ready.invoke(sf.get(panel));
         Method showTab = VotvPanel.class.getDeclaredMethod("showTab", int.class);
         showTab.setAccessible(true);
-        String[] names = {"0-stolas", "2-map", "3-base", "4-kit", "5-game"};
+        String[] names = {"0-stolas", "1-player", "2-map", "3-base", "4-kit", "5-game"};
         for (int i = 0; i < names.length; i++) {
             showTab.invoke(panel, i);
             ShadowLooper.idleMainLooper();
@@ -92,7 +92,11 @@ public class PanelScreenshotTest {
                 + "\"download\":{\"active\":true,\"progress\":0.42,\"fr\":1.5,\"po\":-3,\"frOffset\":0.1,\"poOffset\":-0.25,\"frFilter\":true,\"detect\":0.8,\"frSpeed\":100,\"poSpeed\":-5,\"polarityDir\":2},"
                 + "\"process\":{\"active\":true,\"progress\":0.62,\"level\":2},\"power\":{\"total\":100,\"used\":41,\"ratio\":0.41,\"brokenServers\":1},"
                 + "\"save\":{\"points\":1234},\"clock\":{\"hour\":21,\"minute\":7,\"dayNum\":3,\"rain\":true},"
-                + "\"player\":{\"x\":0,\"y\":0,\"yaw\":45},\"dishes\":[]}");
+                + "\"player\":{\"x\":0,\"y\":0,\"yaw\":45},\"dishes\":[],"
+                + "\"vitals\":{\"health\":72,\"maxHealth\":100,\"food\":18,\"sleep\":55,\"sanity\":0.64,\"sanityOn\":true,"
+                + "\"sanityTier\":1,\"coffee\":40,\"radiation\":0,\"air\":100,\"burning\":false,\"exhausted\":false,"
+                + "\"underwater\":false,\"dead\":false,\"ragdoll\":false,"
+                + "\"effects\":[{\"name\":\"foodPoison\",\"time\":95,\"max\":0,\"strength\":1},{\"name\":\"nausea\",\"time\":40,\"max\":0,\"strength\":0.5}]}}");
         Field f = VotvPanel.class.getDeclaredField("linkListener");
         f.setAccessible(true);
         ((GameLink.Listener) f.get(panel)).onState(s);
