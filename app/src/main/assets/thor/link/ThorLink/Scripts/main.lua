@@ -197,6 +197,51 @@ local function readDishes(gm)
     return out
 end
 
+-- ------------------------------------------------------------------ player vitals (PLAYER tab)
+-- The HUD reads these straight off mainPlayer: save_health/save_maxHealth/save_food/save_sleep are
+-- the live values (the "save_" prefix only means they go into the save). Sanity lives on the
+-- gamemode's light-sanity ticker, status effects are effect_C actors in gm.Effects
+-- (effectName = list_effects row: foodPoison, nausea, sleepy, lsd, poo, bloodLoss, vaccine, vaccine_a).
+
+local function round(v, d)
+    if type(v) ~= "number" then return nil end
+    local m = 10 ^ (d or 0)
+    return math.floor(v * m + 0.5) / m
+end
+
+local vitalsCache, vitalsTick = nil, -100
+
+local function readVitals(gm, p)
+    if not valid(p) then return nil end
+    local v = {
+        health = round(num(p, "save_health")), maxHealth = round(num(p, "save_maxHealth")),
+        food = round(num(p, "save_food")), sleep = round(num(p, "save_sleep")),
+        coffee = round(num(p, "save_coffeePower")), pills = round(num(p, "save_gasolinepilled")),
+        radiation = round(num(p, "irradiation"), 1), air = round(num(p, "air")),
+        burning = bool(p, "isBurning"), exhausted = bool(p, "isExhausted_bool"),
+        underwater = bool(p, "underwaterPlayer"), inWater = bool(p, "inWater"),
+        ragdoll = bool(p, "isRagdoll"), dead = bool(p, "dead"),
+        geiger = bool(p, "equipped_geiger"), sanityOn = bool(p, "save_enableSanity"),
+    }
+    local ins = get(gm, "obj_tickerInsanity")
+    if valid(ins) then
+        v.sanity = round(num(ins, "sanity"), 2); v.sanityTier = num(ins, "eventTier")
+        v.sanityDrain = round(num(ins, "drain"), 2); v.light = round(num(ins, "lightLevel"), 2)
+    end
+    local fx = setmetatable({}, ARRAY)
+    pcall(function()
+        get(gm, "Effects"):ForEach(function(_, elem)
+            local e = elem:get()
+            if valid(e) and bool(e, "terminated") ~= true then
+                fx[#fx + 1] = { name = str(e, "effectName"), time = round(num(e, "time")),
+                                max = round(num(e, "maxTime")), strength = round(num(e, "strength"), 2) }
+            end
+        end)
+    end)
+    v.effects = fx
+    return v
+end
+
 -- ------------------------------------------------------------------ PortaSTOLAS: desk consoles
 -- The computer desk (analogDScreenTest_C) holds four consoles. Each is found by a few of its own
 -- components (names from the a0.10 blueprint). The panel app shows the matching controls on the
@@ -443,6 +488,13 @@ local function readState()
         s.player.yaw = rot and try(function() return rot.Yaw end)
         s.player.dead = bool(p, "dead")
     end
+
+    -- Vitals change slowly: once a second is plenty and keeps state.json from rewriting every tick.
+    if tick - vitalsTick >= 5 or vitalsCache == nil then
+        vitalsCache = readVitals(gm, p)
+        vitalsTick = tick
+    end
+    s.vitals = vitalsCache
 
     if tick - dishTick >= 10 or dishCache == nil then
         dishCache = readDishes(gm)

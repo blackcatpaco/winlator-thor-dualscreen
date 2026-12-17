@@ -37,13 +37,13 @@ import java.util.Locale;
  * Design: /second-screen/DESIGN.md in the project files.
  */
 public class VotvPanel implements BottomPanel {
-    private static final String[] TABS = {"STOLAS", "MAP", "BASE", "KIT", "GAME"};
-    private static final int STOLAS_TAB = 0, MAP_TAB = 1, BASE_TAB = 2, KIT_TAB = 3, SETUP_TAB = 4;
+    private static final String[] TABS = {"STOLAS", "PLAYER", "MAP", "BASE", "KIT", "GAME"};
+    private static final int STOLAS_TAB = 0, PLAYER_TAB = 1, MAP_TAB = 2, BASE_TAB = 3, KIT_TAB = 4, SETUP_TAB = 5;
     /** After walking away from a console, how long before an auto-opened STOLAS page hands back. */
     private static final long AUTO_RETURN_MS = 2500;
     private static final String PREF_NOTES = "thor_votv_notes";
     private static final String PREF_JOBS = "thor_votv_jobs";
-    private static final String PREF_TAB = "thor_votv_tab2";
+    private static final String PREF_TAB = "thor_votv_tab3";
 
     private Context ctx;
     private VotvTheme t;
@@ -246,6 +246,7 @@ public class VotvPanel implements BottomPanel {
         }
         View page;
         switch (idx) {
+            case PLAYER_TAB: page = VotvPlayerPage.build(ctx, t, link != null, this::onLive); break;
             case MAP_TAB: page = mapPage(); break;
             case BASE_TAB: page = basePage(); break;
             case KIT_TAB: page = kitPage(); break;
@@ -481,12 +482,9 @@ public class VotvPanel implements BottomPanel {
         topo.setScaleType(ImageView.ScaleType.FIT_XY);
         map.addView(topo, new FrameLayout.LayoutParams(mapSize, mapSize));
         map.addView(new GridOverlay(ctx, t), new FrameLayout.LayoutParams(mapSize, mapSize));
-        LiveMapOverlay rings = null, you = null;
-        if (link != null) {
-            rings = new LiveMapOverlay(ctx, t, false);
-            you = new LiveMapOverlay(ctx, t, true);
-            map.addView(rings, new FrameLayout.LayoutParams(mapSize, mapSize));
-        }
+        LiveMapOverlay you = link != null ? new LiveMapOverlay(ctx, t, true) : null;
+        // Live calibration per dish letter: the dish's square outline takes this colour.
+        java.util.HashMap<String, Integer> calColor = new java.util.HashMap<>();
         page.addView(map, new LinearLayout.LayoutParams(mapSize, mapSize));
 
         LinearLayout side = col(t.px(14));
@@ -516,7 +514,8 @@ public class VotvPanel implements BottomPanel {
                     GradientDrawable d = new GradientDrawable();
                     d.setColor(on ? VotvTheme.AMBER : Color.argb(217, 6, 20, 12));
                     d.setCornerRadius(k.equals("cr") ? t.px(22) : k.equals("tr") ? 0 : t.px(4));
-                    d.setStroke(t.px(2), on ? VotvTheme.AMBER : Color.parseColor("#1f6a40"));
+                    Integer cc = k.equals("sat") ? calColor.get(id) : null;
+                    d.setStroke(t.px(cc != null ? 4 : 2), on ? VotvTheme.AMBER : cc != null ? cc : Color.parseColor("#1f6a40"));
                     siteViews[i].setBackground(d);
                     siteViews[i].setTextColor(on ? Color.parseColor("#1a1206")
                             : k.equals("sat") ? VotvTheme.GREEN : k.equals("tr") ? Color.parseColor("#ffd27a") : Color.parseColor("#9ad8ff"));
@@ -575,11 +574,21 @@ public class VotvPanel implements BottomPanel {
         if (link != null) {
             map.addView(you, new FrameLayout.LayoutParams(mapSize, mapSize));
             add(info, selLive, 0);
-            final LiveMapOverlay ringsF = rings, youF = you;
+            final LiveMapOverlay youF = you;
             onLive(st -> {
                 MapFit fit = linked(st) ? MapFit.from(st.optJSONArray("dishes")) : null;
-                ringsF.update(st, fit);
                 youF.update(st, fit);
+                java.util.HashMap<String, Integer> next = new java.util.HashMap<>();
+                JSONArray dishes = linked(st) ? st.optJSONArray("dishes") : null;
+                if (dishes != null) for (int i = 0; i < dishes.length(); i++) {
+                    JSONObject d = dishes.optJSONObject(i);
+                    if (d == null || !d.has("cal")) continue;
+                    String l = MapFit.letterOf(d);
+                    if (l == null) continue;
+                    double c01 = MapFit.calibration01(dishes, d.optDouble("cal"));
+                    next.put(l, c01 >= 0.95 ? VotvTheme.GREEN : c01 >= 0.5 ? VotvTheme.AMBER : VotvTheme.RED);
+                }
+                if (!next.equals(calColor)) { calColor.clear(); calColor.putAll(next); refresh.run(); }
                 if (!linked(st)) { selLive.setText("WAITING FOR GAME LINK"); return; }
                 StringBuilder b = new StringBuilder();
                 double c = MapFit.calibrationOf(st.optJSONArray("dishes"), mapSel);
@@ -698,7 +707,7 @@ public class VotvPanel implements BottomPanel {
         }
     }
 
-    /** Dish calibration rings (under the labels) or the player's arrow (on top), from the game link. */
+    /** The player's arrow on the map, from the game link. (Dish calibration colours the dish squares.) */
     private static class LiveMapOverlay extends View {
         private final VotvTheme t;
         private final boolean player;
@@ -723,23 +732,6 @@ public class VotvPanel implements BottomPanel {
         @Override protected void onDraw(android.graphics.Canvas c) {
             if (s == null) return;
             float k = t.px(1000) / 1000f;
-            if (!player) {
-                JSONArray dishes = s.optJSONArray("dishes");
-                if (dishes == null) return;
-                p.setStyle(android.graphics.Paint.Style.STROKE);
-                p.setStrokeWidth(t.px(4));
-                for (int i = 0; i < dishes.length(); i++) {
-                    JSONObject d = dishes.optJSONObject(i);
-                    if (d == null || !d.has("cal")) continue;
-                    String l = MapFit.letterOf(d);
-                    Object[] site = l == null ? null : find(l);
-                    if (site == null || !site[0].equals(l)) continue;
-                    double cal = MapFit.calibration01(dishes, d.optDouble("cal"));
-                    p.setColor(cal >= 0.95 ? VotvTheme.GREEN : cal >= 0.5 ? VotvTheme.AMBER : VotvTheme.RED);
-                    c.drawCircle((Integer) site[1] * k, (Integer) site[2] * k, t.px(31), p);
-                }
-                return;
-            }
             float[] me = fit == null ? null : fit.player(s);
             if (me == null) return;
             float x = me[0] * k, y = me[1] * k, r = t.px(18);
