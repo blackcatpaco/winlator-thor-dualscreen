@@ -245,6 +245,8 @@ public class VotvLauncherActivity extends AppCompatActivity {
         dx11Rows.add(cycle(list, "Frame cap", "A cap keeps the device cooler and frame pacing even. DirectX 11 only.", VotvGame.S_FPS, VotvGame.FPS, 0));
         cycle(list, "Graphics API", "DirectX 11 is the safe choice. Vulkan can be faster, test it.", VotvGame.S_API, VotvGame.API, 0);
         cycle(list, "Display path", "How frames reach the screen. Try DisplayX or DisplayX+ if the frame rate is stuck low. Standard is the safe choice.", VotvGame.S_DISPLAY, VotvGame.DISPLAY, 0);
+        cycle(list, "Performance pack", "Cheaper fog, translucency and upscaling that keep the game's look. Turn off to compare.", VotvGame.S_PERFPACK, VotvGame.ONOFF, 1);
+        cycle(list, "Frame generation", "Shows two frames for every one the game draws (30 looks like 60). Small input delay and some smearing on fast motion. Uses the Standard display path.", VotvGame.S_FRAMEGEN, VotvGame.ONOFF, 0);
         cycle(list, "Controller", "Plays with the Thor's buttons and sticks. Layout is listed in the README.", VotvGamepad.PREF_ENABLED, VotvGame.ONOFF, 1);
         cycle(list, "Button prompts", "In-game hints name the Thor's buttons (Use - X) instead of keys. Adds UE4SS to your game folder.", VotvGamepad.PREF_PROMPTS, VotvGame.ONOFF, 1);
         cycle(list, "Look speed", "How fast the right stick turns the camera.", VotvGamepad.PREF_LOOK, VotvGame.LOOK, 1);

@@ -45,7 +45,8 @@ public final class VotvGame {
     static final String S_RES = "votv_res", S_FPS = "votv_fps", S_API = "votv_api", S_CPU = "votv_cpu",
             S_DRIVER = "votv_driver", S_HUD = "votv_hud", S_ASYNC = "votv_async",
             S_RENDER = "votv_render", S_AUTOFIX = "votv_autofix", S_DIAG = "votv_diag",
-            S_AUDIO = "votv_audio", S_DISPLAY = "votv_display";
+            S_AUDIO = "votv_audio", S_DISPLAY = "votv_display",
+            S_PERFPACK = "votv_perfpack", S_FRAMEGEN = "votv_framegen";
     static final String PREF_FIX_STEP = "votv_fix_step", PREF_CRASH_SEEN = "votv_crash_seen";
     static final String PREF_SAVE_FIX = "votv_save_fix";
     static final String[] RES = {"960x540", "1280x720", "1600x900", "1920x1080"};
@@ -273,6 +274,14 @@ public final class VotvGame {
         // images to the compositor without the X11 copy. User test: 15 FPS even on the main menu with
         // the GPU mostly idle, which points at this path.
         int display = get(S_DISPLAY, 0);
+        // Frame generation (Ludashi's built-in WFG, no extra files) only exists on the standard
+        // Vulkan compositor, so it overrides the display path while on.
+        boolean frameGen = get(S_FRAMEGEN, 0) == 1;
+        if (frameGen) display = 0;
+        c.putExtra("frameGen", frameGen ? "1" : "0");
+        c.putExtra("frameGenEngine", "wfg");
+        c.putExtra("frameGenMultiplier", "2");
+        c.putExtra("frameGenTargetRate", "-1");
         c.setUseDisplayX(display >= 1);
         c.setTrueDisplayX(display == 2);
         c.setSurfaceFormat(display >= 1 ? "rgba8" : "bgra8");
@@ -392,6 +401,25 @@ public final class VotvGame {
         }
     }
 
+    /**
+     * Thor performance pack: engine settings that cost a lot on a mobile GPU but barely change how
+     * VotV looks. Set as [SystemSettings], which outrank the in-game quality groups, so they hold
+     * whatever preset the player picks. Fog, lighting, post effects and the game's own materials
+     * (pixelation, grain) are untouched; only how finely some of them are computed changes.
+     */
+    static final String[] PERF_PACK = {
+            // Volumetric fog at a quarter of the froxels: same fog, slightly softer edges.
+            "[SystemSettings]:r.VolumetricFog.GridPixelSize=16",
+            "[SystemSettings]:r.VolumetricFog.GridSizeZ=64",
+            // Lit translucency volume at half resolution (smoke, glass lighting).
+            "[SystemSettings]:r.TranslucencyLightingVolumeDim=32",
+            // Cheaper upscale from the in-game render resolution (bilinear instead of the default multi-tap filter).
+            "[SystemSettings]:r.Upscale.Quality=1",
+            "[SystemSettings]:r.MaxAnisotropy=4",
+            // Thor Max has 12-16 GB shared memory: a bigger texture pool means fewer streaming stalls.
+            "[SystemSettings]:r.Streaming.PoolSize=1500",
+    };
+
     String launchArgs() {
         StringBuilder a = new StringBuilder();
         switch (get(S_API, 0)) {
@@ -408,6 +436,7 @@ public final class VotvGame {
         a.append(" -ResX=").append(wh[0]).append(" -ResY=").append(wh[1]);
         // No VR runtime here; don't let Unreal probe for one.
         a.append(" -nohmd");
+        if (get(S_PERFPACK, 1) == 1) a.append(" -ini:Engine:").append(String.join(",", PERF_PACK));
         return a.toString();
     }
 
