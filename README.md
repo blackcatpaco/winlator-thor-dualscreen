@@ -49,9 +49,15 @@ The app uses Winlator Ludashi's package name with a different signature, so unin
   | RT | Left mouse: grab, use, click | LT | Right mouse: rotate held object |
   | A | Jump (Space) | B | Crouch (Ctrl) |
   | X | Interact (E) | Y | Flashlight (F) |
-  | RB | Use equipment (Alt) | LB | Drop (R) |
-  | D-pad up / down | Scroll wheel | D-pad left / right | Offhand (T) / Highlight nearby (G) |
+  | RB | Use equipment (Alt) | LB | Hand item (R), see below |
+  | D-pad up / down | Scroll wheel / hotbar | D-pad left / right | Offhand (C) / Highlight nearby (G) |
   | Select | Pause (Esc) | Start | Inventory (Tab) |
+
+  Dropping and putting items away (VotV a0.10 has no single drop key):
+  - Item in your hand: tap LB to put it on the hotbar, hold LB to put it in the inventory, hold LB and press RT
+    to throw it, or hold LB and hold LT, then let go of LT to set it down where you look.
+  - In the inventory (Start): hold RT on the item, push the right stick until the item is off the inventory, and
+    let go of RT to drop it.
 
   Buttons go by Android's names (A, B, X, Y), so with the Thor's "XBox Style" toggle on they match the Xbox
   positions.
