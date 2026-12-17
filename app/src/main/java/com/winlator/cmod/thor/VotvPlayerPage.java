@@ -197,9 +197,17 @@ final class VotvPlayerPage {
 
     // ---------------------------------------------------------------- silhouette
 
+    /** Health colour of the figure: green, yellow, orange, red. */
+    static int healthColor(double hp) {
+        if (Double.isNaN(hp) || hp >= 0.75) return VotvTheme.GREEN;
+        if (hp >= 0.5) return Color.parseColor("#ffe14a");
+        if (hp >= 0.25) return Color.parseColor("#ff9a2e");
+        return VotvTheme.RED;
+    }
+
     /**
      * The character as retro terminal line art: a plain cartoon figure (an original drawing,
-     * no particular character), filling up with health from the boots, face
+     * no particular character), coloured by health, face
      * following sanity. Coordinates are fractions of a box about 2.2x taller than wide.
      */
     static final class Body extends View {
@@ -264,7 +272,8 @@ final class VotvPlayerPage {
 
         @Override protected void onDraw(Canvas c) {
             float w = getWidth(), h = getHeight();
-            int mainCol = down ? VotvTheme.RED : VotvTheme.GREEN;
+            // the whole figure takes the colour of its health: green, yellow, orange, red
+            int mainCol = down ? VotvTheme.RED : healthColor(health);
             p.setStyle(Paint.Style.FILL);
             p.setColor(Color.argb(18, 109, 255, 168));
             for (float y = 0; y < h; y += t.px(6)) c.drawRect(0, y, w, y + t.px(2), p);
@@ -277,19 +286,10 @@ final class VotvPlayerPage {
 
             c.save();
             c.clipPath(body);
-            p.setColor(Color.argb(45, Color.red(mainCol), Color.green(mainCol), Color.blue(mainCol)));
+            p.setShader(new LinearGradient(0, by, 0, by + bh, Color.argb(70, Color.red(mainCol), Color.green(mainCol), Color.blue(mainCol)),
+                    Color.argb(120, Color.red(mainCol), Color.green(mainCol), Color.blue(mainCol)), Shader.TileMode.CLAMP));
             c.drawRect(0, 0, w, h, p);
-            if (!Double.isNaN(health)) {
-                float top = by + bh * (1f - (float) Math.max(0, Math.min(1, health)));
-                int fill = health < 0.25 ? VotvTheme.RED : mainCol;
-                p.setShader(new LinearGradient(0, top, 0, by + bh, Color.argb(150, Color.red(fill), Color.green(fill), Color.blue(fill)),
-                        Color.argb(80, Color.red(fill), Color.green(fill), Color.blue(fill)), Shader.TileMode.CLAMP));
-                c.drawRect(0, top, w, h, p);
-                p.setShader(null);
-                p.setColor(fill);
-                p.setStrokeWidth(t.px(2));
-                c.drawLine(0, top, w, top, p);
-            }
+            p.setShader(null);
             c.restore();
 
             p.setStyle(Paint.Style.STROKE);
