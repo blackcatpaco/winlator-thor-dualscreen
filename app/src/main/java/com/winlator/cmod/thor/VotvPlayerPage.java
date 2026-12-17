@@ -45,7 +45,7 @@ final class VotvPlayerPage {
     /** Status effects by list_effects row name, then conditions worked out from the vitals. */
     static final Cond[] CONDS = {
             new Cond("bloodLoss", "BLEEDING"), new Cond("foodPoison", "POISONED"), new Cond("nausea", "NAUSEA"),
-            new Cond("sleepy", "SLEEPY"), new Cond("lsd", "LSD"), new Cond("poo", "TOILET"),
+            new Cond("sleepy", "SLEEPY"), new Cond("lsd", "LSD"), new Cond("poo", "BOWELS"),
             new Cond("vaccine", "VACCINE"), new Cond("vaccine_a", "AFTER VAX"),
             new Cond(":burning", "BURNING"), new Cond(":radiation", "RADIATION"), new Cond(":air", "LOW AIR"),
             new Cond(":starving", "STARVING"), new Cond(":exhausted", "EXHAUSTED"), new Cond(":coffee", "CAFFEINE"),
@@ -556,7 +556,7 @@ final class VotvPlayerPage {
                 case "foodPoison": case "nausea": return Color.parseColor("#9be05a");
                 case "sleepy": case ":exhausted": case ":air": return SLEEP;
                 case "lsd": return SANITY;
-                case "poo": return Color.parseColor("#e6e2d3");
+                case "poo": return Color.parseColor("#e8907a");
                 case ":coffee": return Color.parseColor("#d9a066");
                 case ":radiation": return Color.parseColor("#ffe14a");
                 default: return VotvTheme.AMBER;
@@ -625,26 +625,28 @@ final class VotvPlayerPage {
                     c.drawCircle(cx, cy, s * 0.14f, p);
                     break;
                 }
-                case "poo": { // toilet, side view: tank at the back, seat, bowl, pedestal
-                    p.setStyle(Paint.Style.FILL);
-                    c.drawRoundRect(cx - s * 0.95f, cy - s * 0.95f, cx - s * 0.4f, cy - s * 0.05f, s * 0.12f, s * 0.12f, p);   // tank
-                    c.drawRoundRect(cx - s * 1.02f, cy - s * 1.05f, cx - s * 0.33f, cy - s * 0.88f, s * 0.06f, s * 0.06f, p);  // tank lid
-                    c.drawRoundRect(cx - s * 0.5f, cy - s * 0.12f, cx + s * 0.95f, cy + s * 0.06f, s * 0.08f, s * 0.08f, p);   // seat
-                    path.moveTo(cx - s * 0.45f, cy + s * 0.02f);   // bowl curving down into the pedestal
-                    path.lineTo(cx + s * 0.9f, cy + s * 0.02f);
-                    path.cubicTo(cx + s * 0.85f, cy + s * 0.45f, cx + s * 0.5f, cy + s * 0.55f, cx + s * 0.25f, cy + s * 0.6f);
-                    path.lineTo(cx + s * 0.35f, cy + s * 0.85f);
-                    path.lineTo(cx - s * 0.4f, cy + s * 0.85f);
-                    path.lineTo(cx - s * 0.25f, cy + s * 0.5f);
-                    path.cubicTo(cx - s * 0.4f, cy + s * 0.4f, cx - s * 0.45f, cy + s * 0.25f, cx - s * 0.45f, cy + s * 0.02f);
-                    path.close();
-                    c.drawPath(path, p);
-                    c.drawRoundRect(cx - s * 0.55f, cy + s * 0.82f, cx + s * 0.5f, cy + s * 0.95f, s * 0.05f, s * 0.05f, p);   // foot
-                    p.setColor(hole);
-                    c.drawRoundRect(cx - s * 0.85f, cy - s * 0.72f, cx - s * 0.62f, cy - s * 0.62f, s * 0.04f, s * 0.04f, p);  // flush lever
+                case "poo": { // intestines: the large bowel framing a coiled small bowel
                     p.setStyle(Paint.Style.STROKE);
-                    p.setStrokeWidth(s * 0.06f);
-                    c.drawLine(cx - s * 0.4f, cy + s * 0.18f, cx + s * 0.6f, cy + s * 0.18f, p);   // rim line
+                    p.setStrokeWidth(s * 0.3f);
+                    path.moveTo(cx - s * 0.2f, cy + s * 0.95f);      // rectum up into the colon frame
+                    path.lineTo(cx - s * 0.2f, cy + s * 0.78f);
+                    path.quadTo(cx - s * 0.8f, cy + s * 0.8f, cx - s * 0.8f, cy + s * 0.2f);
+                    path.lineTo(cx - s * 0.8f, cy - s * 0.45f);
+                    path.quadTo(cx - s * 0.8f, cy - s * 0.85f, cx - s * 0.4f, cy - s * 0.85f);
+                    path.lineTo(cx + s * 0.4f, cy - s * 0.85f);
+                    path.quadTo(cx + s * 0.8f, cy - s * 0.85f, cx + s * 0.8f, cy - s * 0.45f);
+                    path.lineTo(cx + s * 0.8f, cy + s * 0.55f);
+                    c.drawPath(path, p);
+                    path.reset();
+                    p.setStrokeWidth(s * 0.14f);                      // small bowel coiling inside
+                    path.moveTo(cx + s * 0.62f, cy + s * 0.55f);
+                    path.quadTo(cx + s * 0.35f, cy + s * 0.65f, cx + s * 0.2f, cy + s * 0.45f);
+                    path.cubicTo(cx - s * 0.05f, cy + s * 0.65f, cx - s * 0.5f, cy + s * 0.5f, cx - s * 0.4f, cy + s * 0.25f);
+                    path.cubicTo(cx - s * 0.3f, cy + s * 0.05f, cx + s * 0.35f, cy + s * 0.3f, cx + s * 0.45f, cy + s * 0.05f);
+                    path.cubicTo(cx + s * 0.55f, cy - s * 0.2f, cx - s * 0.1f, cy - s * 0.05f, cx - s * 0.35f, cy - s * 0.2f);
+                    path.cubicTo(cx - s * 0.55f, cy - s * 0.35f, cx - s * 0.2f, cy - s * 0.6f, cx + s * 0.1f, cy - s * 0.48f);
+                    path.quadTo(cx + s * 0.4f, cy - s * 0.4f, cx + s * 0.45f, cy - s * 0.25f);
+                    c.drawPath(path, p);
                     break;
                 }
                 case "vaccine": case "vaccine_a": { // syringe
