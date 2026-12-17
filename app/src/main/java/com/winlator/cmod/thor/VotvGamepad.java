@@ -24,11 +24,15 @@ import java.util.HashMap;
  *   RT  left mouse (grab, use)     LT  right mouse (rotate)
  *   A   Jump (Space)               B   Crouch (Left Ctrl)
  *   X   Interact (E)               Y   Flashlight (F)
- *   RB  Use equipment (Left Alt)   LB  Drop (R)
- *   D-pad up/down  scroll wheel    D-pad left  Offhand (T)   D-pad right  Highlight nearby (G)
+ *   RB  Use equipment (Left Alt)   LB  Hand item (R): tap = to hotbar, hold = to inventory,
+ *                                      hold + RT = throw, hold + LT = place (release LT to put down)
+ *   D-pad up/down  scroll wheel    D-pad left  Offhand (C)   D-pad right  Highlight nearby (G)
  *   Select  Esc (pause)            Start  Inventory (Tab)
  *
- * Keys follow the game's Input.ini defaults (a0.10). Outputs are reference counted so a trigger
+ * In the inventory, items are dropped by dragging them off the inventory: hold RT on the item,
+ * push the right stick past the inventory's edge and let go.
+ *
+ * Keys follow the game's DefaultInput.ini (a0.10): drop = R, offhand = C (T is ragdoll). Outputs are reference counted so a trigger
  * that reports both as a key and as an axis never sends a double press or an early release.
  */
 public final class VotvGamepad {
@@ -59,7 +63,7 @@ public final class VotvGamepad {
             new Control("Start", KeyEvent.KEYCODE_BUTTON_START, "Tab"),
             new Control("D-pad Up", KeyEvent.KEYCODE_DPAD_UP, "MouseScrollUp"),
             new Control("D-pad Down", KeyEvent.KEYCODE_DPAD_DOWN, "MouseScrollDown"),
-            new Control("D-pad Left", KeyEvent.KEYCODE_DPAD_LEFT, "T"),
+            new Control("D-pad Left", KeyEvent.KEYCODE_DPAD_LEFT, "C"),
             new Control("D-pad Right", KeyEvent.KEYCODE_DPAD_RIGHT, "G"),
     };
 
@@ -96,7 +100,7 @@ public final class VotvGamepad {
 
     private final Out jump = key(XKeycode.KEY_SPACE), crouch = key(XKeycode.KEY_CTRL_L),
             use = key(XKeycode.KEY_E), flashlight = key(XKeycode.KEY_F), drop = key(XKeycode.KEY_R),
-            equipment = key(XKeycode.KEY_ALT_L), offhand = key(XKeycode.KEY_T), highlight = key(XKeycode.KEY_G),
+            equipment = key(XKeycode.KEY_ALT_L), offhand = key(XKeycode.KEY_C), highlight = key(XKeycode.KEY_G),
             pause = key(XKeycode.KEY_ESC), inventory = key(XKeycode.KEY_TAB), zoom = key(XKeycode.KEY_X),
             sprint = key(XKeycode.KEY_SHIFT_L),
             fwd = key(XKeycode.KEY_W), back = key(XKeycode.KEY_S), left = key(XKeycode.KEY_A), right = key(XKeycode.KEY_D),
@@ -120,7 +124,7 @@ public final class VotvGamepad {
         prefs = PreferenceManager.getDefaultSharedPreferences(ctx);
         HashMap<String, Out> byKey = new HashMap<>();
         Out[] all = allOuts();
-        String[] names = {"SpaceBar", "LeftControl", "E", "F", "R", "LeftAlt", "T", "G", "Escape", "Tab", "X",
+        String[] names = {"SpaceBar", "LeftControl", "E", "F", "R", "LeftAlt", "C", "G", "Escape", "Tab", "X",
                 "LeftShift", "W", "S", "A", "D", "LeftMouseButton", "RightMouseButton", "MouseScrollUp", "MouseScrollDown"};
         for (int i = 0; i < all.length; i++) byKey.put(names[i], all[i]);
         for (Control c : BUTTONS) buttons.put(c.keycode, byKey.get(c.key));
